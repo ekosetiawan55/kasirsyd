@@ -1,0 +1,43 @@
+package com.poskelontong.app.data.local.dao
+
+import androidx.room.*
+import com.poskelontong.app.data.local.entity.Transaction
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface TransactionDao {
+    @Query("SELECT * FROM transactions WHERE storeId = 1 ORDER BY createdAt DESC")
+    fun getAll(): Flow<List<Transaction>>
+
+    @Query("SELECT * FROM transactions WHERE id = :id")
+    suspend fun getById(id: Int): Transaction?
+
+    @Query("SELECT * FROM transactions WHERE transactionNo = :no LIMIT 1")
+    suspend fun getByNo(no: String): Transaction?
+
+    @Query("""
+        SELECT COALESCE(SUM(total), 0) FROM transactions
+        WHERE storeId = 1 AND status = 'COMPLETED'
+        AND date(createdAt / 1000, 'unixepoch', 'localtime') = date(:day / 1000, 'unixepoch', 'localtime')
+    """)
+    suspend fun totalToday(day: Long): Long
+
+    @Query("""
+        SELECT COALESCE(SUM(total), 0) FROM transactions
+        WHERE storeId = 1 AND status = 'COMPLETED'
+        AND date(createdAt / 1000, 'unixepoch', 'localtime') BETWEEN date(:start / 1000, 'unixepoch', 'localtime') AND date(:end / 1000, 'unixepoch', 'localtime')
+    """)
+    suspend fun totalRange(start: Long, end: Long): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(tx: Transaction): Long
+
+    @Update
+    suspend fun update(tx: Transaction): Int
+
+    @Delete
+    suspend fun delete(tx: Transaction)
+
+    @Query("DELETE FROM transactions")
+    suspend fun deleteAll()
+}

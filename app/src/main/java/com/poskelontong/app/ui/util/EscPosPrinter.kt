@@ -1,0 +1,151 @@
+package com.poskelontong.app.ui.util
+
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothSocket
+import android.content.Context
+import com.poskelontong.app.data.local.entity.Store
+import com.poskelontong.app.data.local.entity.Transaction
+import com.poskelontong.app.data.local.entity.TransactionItem
+import java.io.OutputStream
+import java.util.UUID
+
+/**
+ * ESC/POS printer via Bluetooth SPP.
+ * Format kertas 58mm / 80mm. Header struk memakai data Store.
+ */
+class EscPosPrinter(private val context: Context) {
+
+    private val sppUuid = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
+
+    // ESC/POS commands
+    companion object {
+        val ESC = byteArrayOf(0x1B)
+        val GS = byteArrayOf(0x1D)
+        val CMD_INIT = byteArrayOf(0x1B, 0x40)
+        val CMD_ALIGN_LEFT = byteArrayOf(0x1B, 0x61, 0x00)
+        val CMD_ALIGN_CENTER = byteArrayOf(0x1B, 0x61, 0x01)
+        val CMD_ALIGN_RIGHT = byteArrayOf(0x1B, 0x61, 0x02)
+        val CMD_BOLD_ON = byteArrayOf(0x1B, 0x45, 0x01)
+        val CMD_BOLD_OFF = byteArrayOf(0x1B, 0x45, 0x00)
+        val CMD_DOUBLE_HEIGHT = byteArrayOf(0x1B, 0x21, 0x10)
+        val CMD_NORMAL_SIZE = byteArrayOf(0x1B, 0x21, 0x00)
+        val CMD_CUT = byteArrayOf(0x1D, 0x56, 0x42, 0x00)
+        val CMD_NEWLINE = byteArrayOf(0x0A)
+    }
+
+    enum class PaperWidth(val columns: Int) { MM58(32), MM80(48) }
+
+    var paperWidth: PaperWidth = PaperWidth.MM58
+
+    // Pair & connect to Bluetooth printer
+    fun connect(device: BluetoothDevice): BluetoothSocket? {
+        return try {
+            val bluetoothManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager
+            val adapter = bluetoothManager?.adapter ?: @Suppress("DEPRECATION") BluetoothAdapter.getDefaultAdapter() ?: return null
+            try { adapter.cancelDiscovery() } catch (_: SecurityException) {}
+            val socket = device.createRfcommSocketToServiceRecord(sppUuid)
+            socket.connect()
+            socket
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun printRaw(socket: BluetoothSocket, data: ByteArray): Boolean {
+        return try {
+            val out: OutputStream = socket.outputStream
+            out.write(data)
+            out.flush()
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    fun buildReceipt(
+        store: Store,
+        tx: Transaction,
+        items: List<TransactionItem>,
+        width: PaperWidth = paperWidth
+    ): ByteArray {
+        val cols = width.columns
+        val sb = ByteArrayBuilder()
+
+        sb.write(CMD_INIT)
+        // Header toko (nama/alamat/no HP/footer dari Store)
+        sb.write(CMD_ALIGN_CENTER)
+        sb.write(CMD_BOLD_ON)
+        sb.write(CMD_DOUBLE_HEIGHT)
+        sb.write(store.name + "\n")
+        sb.write(CMD_NORMAL_SIZE)
+        sb.write(CMD_BOLD_OFF)
+        store.address?.let { sb.write(it + "\n") }
+        store.phone?.let { sb.write(it + "\n") }
+        sb.write(line('=', cols))
+        sb.write("No: ${tx.transactionNo}\n")
+        sb.write("${formatTime(tx.createdAt)}\n")
+        sb.write("Metode: ${tx.paymentMethod}\n")
+        sb.write(line('-', cols))
+
+        // Items
+        sb.write(CMD_ALIGN_LEFT)
+        items.forEach { it ->
+            sb.write(padRight(it.productName, cols - it.qty.toInt().toString().length - 1))
+            sb.write(" ${it.qty.toInt()}\n")
+            sb.write(formatRp(it.price) + "\n")
+        }
+        sb.write(line('-', cols))
+
+        sb.write(padRight("Subtotal", cols - formatRp(tx.subtotal).length) + formatRp(tx.subtotal) + "\n")
+        if (tx.discount > 0) sb.write(padRight("Diskon", cols - formatRp(tx.discount).length) + "-" + formatRp(tx.discount) + "\n")
+        sb.write(line('=', cols))
+        sb.write(CMD_BOLD_ON)
+        sb.write(padRight("TOTAL", cols - formatRp(tx.total).length) + formatRp(tx.total) + "\n")
+        sb.write(CMD_BOLD_OFF)
+        if (tx.paymentMethod == "CASH") {
+            sb.write(padRight("Tunai", cols - formatRp(tx.cashTendered).length) + formatRp(tx.cashTendered) + "\n")
+            sb.write(padRight("Kembalian", cols - formatRp(tx.change).length) + formatRp(tx.change) + "\n")
+        }
+
+        // Footer
+        sb.write(line('-', cols))
+        sb.write(CMD_ALIGN_CENTER)
+        store.footer?.let { sb.write(it + "\n") }
+        sb.write("\n")
+        sb.write(CMD_CUT)
+
+        return sb.toByteArray()
+    }
+
+    fun testPrint(socket: BluetoothSocket, storeName: String = "POS Kelontong") {
+        val sb = ByteArrayBuilder()
+        sb.write(CMD_INIT)
+        sb.write(CMD_ALIGN_CENTER)
+        sb.write(CMD_BOLD_ON)
+        sb.write(storeName + "\n")
+        sb.write(CMD_BOLD_OFF)
+        sb.write("Test Print ESC/POS\n")
+        sb.write("Printer Bluetooth OK\n\n\n")
+        sb.write(CMD_CUT)
+        printRaw(socket, sb.toByteArray())
+    }
+
+    private class ByteArrayBuilder {
+        val out = java.io.ByteArrayOutputStream()
+        fun write(s: String) { out.write(s.toByteArray(Charsets.UTF_8)) }
+        fun write(b: ByteArray) { out.write(b) }
+        fun toByteArray(): ByteArray = out.toByteArray()
+    }
+}
+
+private fun line(c: Char, count: Int): String = (1..count.coerceAtLeast(1)).joinToString("") { c.toString() } + "\n"
+private fun padRight(s: String, len: Int): String {
+    val safeLen = len.coerceAtLeast(0)
+    return s.take(safeLen).padEnd(safeLen)
+}
+private fun formatRp(v: Long): String = "Rp${v}"
+private fun formatTime(ts: Long): String {
+    val d = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+    return d.format(java.util.Date(ts))
+}

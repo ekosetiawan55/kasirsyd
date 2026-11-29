@@ -1,0 +1,146 @@
+package com.poskelontong.app.ui.screen.pin
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
+import androidx.compose.ui.platform.LocalContext
+import com.poskelontong.app.data.repository.StoreRepository
+import com.poskelontong.app.ui.theme.GlassCard
+import com.poskelontong.app.ui.theme.SimpleSegmentedButtons
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Composable
+fun PinLockScreen(navController: NavHostController) {
+    val context = LocalContext.current
+    val storeRepo = remember { StoreRepository(context) }
+    var pin by remember { mutableStateOf("") }
+    var role by remember { mutableStateOf("OWNER") }
+    var attempts by remember { mutableIntStateOf(0) }
+    var lockedUntil by remember { mutableStateOf(0L) }
+    var message by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val locked = lockedUntil > System.currentTimeMillis()
+
+    GlassCard(modifier = Modifier.fillMaxWidth().padding(24.dp)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(48.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(text = "Masukkan PIN", style = MaterialTheme.typography.headlineSmall)
+            Spacer(modifier = Modifier.height(16.dp))
+
+            SimpleSegmentedButtons(
+                options = listOf("OWNER" to "Owner", "CASHIER" to "Kasir"),
+                selected = role,
+                onSelectedChange = { role = it },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            OutlinedTextField(
+                value = pin,
+                onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) pin = it },
+                label = { Text("PIN (4-6 digit)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) }
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Button(
+                onClick = {
+                    scope.launch {
+                        attemptLogin(
+                            storeRepo, scope, navController, pin, role,
+                            attempts, { attempts = it },
+                            { lockedUntil = it }, { message = it }
+                        )
+                    }
+                },
+                enabled = pin.length >= 4 && !locked,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("MASUK") }
+
+            if (message.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(text = message, color = if (locked) Color(0xFFCF6679) else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+            }
+
+            if (locked) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(text = "Kunci 30 detik. Salah $attempts kali.", color = Color(0xFFCF6679))
+            }
+        }
+    }
+}
+
+private suspend fun attemptLogin(
+    storeRepo: StoreRepository,
+    scope: CoroutineScope,
+    navController: NavHostController,
+    pin: String,
+    role: String,
+    attempts: Int,
+    setAttempts: (Int) -> Unit,
+    setLockedUntil: (Long) -> Unit,
+    setMessage: (String) -> Unit
+) {
+    val store = storeRepo.getStore()
+    val expectedPin = if (role == "OWNER") {
+        store?.pinOwner ?: "1234"
+    } else {
+        store?.pinCashier ?: "0000"
+    }
+
+    val isValid = pin == expectedPin
+    if (isValid) {
+        setAttempts(0)
+        setMessage("")
+        navController.navigate(if (role == "OWNER") "dashboard" else "cashier") {
+            popUpTo("pin") { inclusive = true }
+        }
+    } else {
+        val newAttempts = attempts + 1
+        setAttempts(newAttempts)
+        if (newAttempts >= 3) {
+            setLockedUntil(System.currentTimeMillis() + 30000L)
+            setMessage("Salah 3 kali. Kunci 30 detik.")
+            scope.launch {
+                delay(30000L)
+                setLockedUntil(0L)
+                setMessage("")
+            }
+        } else {
+            setMessage("PIN salah. ${3 - newAttempts} percobaan tersisa.")
+        }
+    }
+}

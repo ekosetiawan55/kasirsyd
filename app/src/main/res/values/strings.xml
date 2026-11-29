@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">POS Kelontong</string>
+    <string name="splash_tagline">Sistem Kasir Toko</string>
+    <string name="license_title">Aktivasi Lisensi</string>
+    <string name="license_hint">POS-XXXX-XXXX-XXXX</string>
+    <string name="license_activate">AKTIVASI</string>
+    <string name="license_buy">Beli Lisensi</string>
+    <string name="license_trial">Coba Gratis 7 Hari</string>
+    <string name="license_success">Lisensi berhasil diaktivasi</string>
+    <string name="license_error_invalid">Kode tidak valid / sudah dipakai di device lain / kadaluarsa</string>
+    <string name="license_expired_title">Lisensi Kadaluarsa</string>
+    <string name="license_expired_msg">Lisensi aplikasi telah kadaluarsa. Hubungi admin untuk perpanjang.</string>
+    <string name="license_contact_admin">Hubungi Admin</string>
+    <string name="setup_title">Setup Toko</string>
+    <string name="setup_step1">Identitas Toko</string>
+    <string name="setup_step2">Owner &amp; Keamanan</string>
+    <string name="setup_step3">Pembayaran</string>
+    <string name="step4">Perangkat</string>
+    <string name="setup_start">MULAI JUALAN</string>
+    <string name="pin_title">Masukkan PIN</string>
+    <string name="pin_role_owner">Owner (Akses Penuh)</string>
+    <string name="pin_role_cashier">Kasir</string>
+    <string name="dashboard_title">Dashboard</string>
+    <string name="cashier_title">Kasir</string>
+    <string name="products_title">Produk &amp; Stok</string>
+    <string name="customers_title">Pelanggan &amp; Bon</string>
+    <string name="cash_title">Kas &amp; Pengeluaran</string>
+    <string name="reports_title">Laporan</string>
+    <string name="printer_title">Printer</string>
+    <string name="settings_title">Setting Toko</string>
+</resources>
