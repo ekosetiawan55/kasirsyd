@@ -1,0 +1,16 @@
+[
+  {
+    "code": "DEMO-7HARI",
+    "type": "DEMO",
+    "isUsed": false,
+    "boundDeviceId": null,
+    "expiredAt": 1796515200000
+  },
+  {
+    "code": "DEMO-POSKELONTONG",
+    "type": "DEMO",
+    "isUsed": false,
+    "boundDeviceId": null,
+    "expiredAt": 1796515200000
+  }
+]

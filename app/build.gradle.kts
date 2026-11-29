@@ -4,7 +4,6 @@ import java.util.Properties
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("androidx.navigation.safeargs.kotlin")
     id("com.google.devtools.ksp") version "1.9.22-1.0.17"
 }
 
@@ -19,22 +18,42 @@ android {
         versionCode = 1
         versionName = "1.0.0"
 
-        // BuildConfig untuk konfigurasi lisensi dan admin WhatsApp
-        buildConfigField("String", "LICENSE_URL", "\"https://raw.githubusercontent.com/USER/REPO/main/licenses.json\"")
+        // BuildConfig untuk konfigurasi lisensi dan admin WhatsApp.
+        // Mode testing internal: nilai ikut di-commit di repo.
+        buildConfigField("String", "LICENSE_URL", "\"https://raw.githubusercontent.com/Syuhadak27/kasir/master/licenses.json\"")
         buildConfigField("String", "ADMIN_WA", "\"6281234567890\"")
 
     }
 
+    // Mode testing internal: keystore & kredensial ikut di-commit ke repo.
+    // Baca dari keystore.properties di root project.
+    var releaseStoreFile: java.io.File? = null
+    var releaseStorePassword: String? = null
+    var releaseKeyAlias: String? = "poskelontong"
+    var releaseKeyPassword: String? = null
+
+    val keystorePropsFile = rootProject.file("keystore.properties")
+    if (keystorePropsFile.exists()) {
+        val keystoreProps = Properties()
+        keystoreProps.load(FileInputStream(keystorePropsFile))
+        val storeFileName = keystoreProps.getProperty("storeFile") ?: "release.keystore"
+        releaseStorePassword = keystoreProps.getProperty("storePassword")
+        releaseKeyAlias = keystoreProps.getProperty("keyAlias") ?: releaseKeyAlias
+        releaseKeyPassword = keystoreProps.getProperty("keyPassword")
+        val candidateKeystore = rootProject.file(storeFileName)
+        if (candidateKeystore.exists() && !releaseStorePassword.isNullOrBlank()) {
+            releaseStoreFile = candidateKeystore
+        }
+    }
+    val hasReleaseSigning = releaseStoreFile != null
+
     signingConfigs {
         create("release") {
-            val keystorePropsFile = rootProject.file("keystore.properties")
-            if (keystorePropsFile.exists()) {
-                val keystoreProps = Properties()
-                keystoreProps.load(FileInputStream(keystorePropsFile))
-                storeFile = rootProject.file(keystoreProps.getProperty("storeFile") ?: "release.keystore")
-                storePassword = keystoreProps.getProperty("storePassword") ?: ""
-                keyAlias = keystoreProps.getProperty("keyAlias") ?: "poskelontong"
-                keyPassword = keystoreProps.getProperty("keyPassword") ?: ""
+            if (hasReleaseSigning) {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }
@@ -42,7 +61,11 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            // Hanya pakai signing config jika keystore tersedia (CI via Secrets atau lokal).
+            // Jika tidak ada, APK release tetap bisa di-build (unsigned) untuk keperluan demo.
+            if (signingConfigs.getByName("release").storeFile != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
