@@ -46,25 +46,22 @@ android {
         }
     }
     val hasReleaseSigning = releaseStoreFile != null
-
-    signingConfigs {
-        create("release") {
-            if (hasReleaseSigning) {
-                storeFile = releaseStoreFile
-                storePassword = releaseStorePassword
-                keyAlias = releaseKeyAlias
-                keyPassword = releaseKeyPassword
-            }
+    val releaseSigningConfig = signingConfigs.create("release") {
+        if (hasReleaseSigning) {
+            storeFile = releaseStoreFile
+            storePassword = releaseStorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Hanya pakai signing config jika keystore tersedia (CI via Secrets atau lokal).
+            // Hanya pakai signing config jika keystore tersedia.
             // Jika tidak ada, APK release tetap bisa di-build (unsigned) untuk keperluan demo.
-            if (signingConfigs.getByName("release").storeFile != null) {
-                signingConfig = signingConfigs.getByName("release")
+            if (hasReleaseSigning) {
+                signingConfig = releaseSigningConfig
             }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
