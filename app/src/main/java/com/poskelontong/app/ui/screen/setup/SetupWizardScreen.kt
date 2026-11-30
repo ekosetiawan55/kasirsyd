@@ -212,7 +212,7 @@ fun Step2(
         Column(modifier = Modifier.padding(16.dp)) {
             Text("Langkah 2: Owner & Keamanan", style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(value = ownerName, onValueChange = { ownerName = it.uppercase() }, label = { Text("Nama Owner *") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = UppercaseKeyboard)
+            OutlinedTextField(value = ownerName, onValueChange = { onOwnerName(it.uppercase()) }, label = { Text("Nama Owner *") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = UppercaseKeyboard)
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(value = pinOwner, onValueChange = onPinOwner, label = { Text("PIN Owner (4-6 digit) *") }, modifier = Modifier.fillMaxWidth(), visualTransformation = pinTransformation, trailingIcon = pinEye, keyboardOptions = NumericKeyboard)
             Spacer(modifier = Modifier.height(8.dp))
