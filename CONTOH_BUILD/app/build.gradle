@@ -1,0 +1,51 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Kredensial signing dibaca dari berkas lokal di modul app.
+def signingProps = new Properties()
+def signingPropsFile = rootProject.file('app/keystore/signing.properties')
+if (signingPropsFile.exists()) {
+    signingPropsFile.withInputStream { signingProps.load(it) }
+}
+
+android {
+    namespace 'id.nusantara.kalender'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'id.nusantara.kalender'
+        minSdk 26
+        targetSdk 36
+        versionCode 9
+        versionName '1.8.0'
+    }
+
+    signingConfigs {
+        release {
+            if (signingPropsFile.exists()) {
+                storeFile rootProject.file('app/' + signingProps.getProperty('storeFile'))
+                storePassword signingProps.getProperty('storePassword')
+                keyAlias signingProps.getProperty('keyAlias')
+                keyPassword signingProps.getProperty('keyPassword')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// Sengaja tanpa dependensi pihak ketiga: tidak ada iklan, analytics, atau tracker.
+dependencies {
+}
