@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -31,6 +32,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +61,17 @@ fun ProductsScreen(navController: NavHostController) {
     var search by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<Product?>(null) }
 
+    // Hasil scan barcode/QR dari kamera
+    val scannedBarcode = navController.currentBackStackEntry
+        ?.savedStateHandle?.get<String>("barcode")
+    LaunchedEffect(scannedBarcode) {
+        if (!scannedBarcode.isNullOrBlank()) {
+            search = scannedBarcode
+            editing = Product(barcode = scannedBarcode)
+            navController.currentBackStackEntry?.savedStateHandle?.remove<String>("barcode")
+        }
+    }
+
     val filtered = products.filter {
         search.isEmpty() ||
             it.name.contains(search, ignoreCase = true) ||
@@ -79,6 +92,10 @@ fun ProductsScreen(navController: NavHostController) {
                 Icon(Icons.Default.Add, null)
                 Spacer(Modifier.width(4.dp))
                 Text("Tambah")
+            }
+            Spacer(Modifier.width(4.dp))
+            IconButton(onClick = { navController.navigate("scanner") }) {
+                Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan Barcode")
             }
         }
 

@@ -15,8 +15,8 @@ android {
         applicationId = "com.poskelontong.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.1.7"
+        versionCode = 6
+        versionName = "1.2.0"
 
         // BuildConfig untuk konfigurasi lisensi dan admin WhatsApp.
         // Mode testing internal: nilai ikut di-commit di repo.
@@ -143,6 +143,12 @@ dependencies {
 
     // Bluetooth (androidx)
     implementation("androidx.core:core-ktx:1.12.0")
+
+    // CameraX + ML Kit untuk scan barcode/QR
+    implementation("androidx.camera:camera-camera2:1.3.4")
+    implementation("androidx.camera:camera-lifecycle:1.3.4")
+    implementation("androidx.camera:camera-view:1.3.4")
+    implementation("com.google.mlkit:barcode-scanning:17.2.0")
 
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")

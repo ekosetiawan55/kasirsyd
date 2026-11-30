@@ -6,4 +6,6 @@
     <external-files-path name="qris" path="qris" />
     <external-files-path name="apk" path="apk" />
     <cache-path name="apk_cache" path="apk" />
+    <cache-path name="nota" path="nota" />
+    <external-files-path name="backup" path="backup" />
 </paths>

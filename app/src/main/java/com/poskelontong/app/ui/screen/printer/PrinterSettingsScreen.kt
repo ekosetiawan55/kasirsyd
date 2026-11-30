@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -23,6 +25,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,11 +35,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.navigation.NavHostController
+import com.poskelontong.app.BuildConfig
+import com.poskelontong.app.data.local.entity.Store
+import com.poskelontong.app.data.local.entity.Transaction
+import com.poskelontong.app.data.local.entity.TransactionItem
+import com.poskelontong.app.data.repository.PosRepository
+import com.poskelontong.app.data.repository.StoreRepository
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.theme.SimpleSegmentedButtons
 import com.poskelontong.app.ui.util.EscPosPrinter
+import com.poskelontong.app.ui.util.ReceiptUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,9 +57,21 @@ import kotlinx.coroutines.withContext
 fun PrinterSettingsScreen(navController: NavHostController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val posRepo = remember { PosRepository(context) }
+    val storeRepo = remember { StoreRepository(context) }
+    val transactions by posRepo.getTransactions().collectAsState(initial = emptyList())
+
     var paperSize by remember { mutableStateOf("58mm") }
     var statusMessage by remember { mutableStateOf("") }
     var isPrinting by remember { mutableStateOf(false) }
+    var store by remember { mutableStateOf<Store?>(null) }
+    var showPreview by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { store = storeRepo.getStore() }
+
+    val cols = if (paperSize == "80mm") 48 else 32
+    val lastTx: Transaction = transactions.firstOrNull() ?: Transaction()
+    val previewItems: List<TransactionItem> = emptyList()
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())) {
         // Header
@@ -76,6 +101,13 @@ fun PrinterSettingsScreen(navController: NavHostController) {
         }
 
         Spacer(modifier = Modifier.height(8.dp))
+
+        Button(
+            onClick = { showPreview = true },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+        ) {
+            Text("Lihat Preview Nota")
+        }
 
         Button(
             onClick = {
@@ -121,7 +153,7 @@ fun PrinterSettingsScreen(navController: NavHostController) {
                                 for (device in pairedDevices) {
                                     val socket = printer.connect(device)
                                     if (socket != null) {
-                                        printer.testPrint(socket, "POS KELONTONG")
+                                        printer.testPrint(socket, store?.name ?: "POS KELONTONG")
                                         try { socket.close() } catch (_: Exception) {}
                                         printed = true
                                         statusMessage = "Test print berhasil dikirim ke ${device.name ?: "Printer"}"
@@ -149,5 +181,50 @@ fun PrinterSettingsScreen(navController: NavHostController) {
             Spacer(modifier = Modifier.height(12.dp))
             Text(statusMessage, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
         }
+    }
+
+    // Preview nota sesuai format ESC/POS yang sebenarnya
+    if (showPreview) {
+        val currentStore = store ?: Store()
+        val receiptText = ReceiptUtil.buildReceiptText(currentStore, lastTx, previewItems, cols)
+        AlertDialog(
+            onDismissRequest = { showPreview = false },
+            title = { Text("Preview Nota (${paperSize})") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = receiptText,
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = {
+                            val file = ReceiptUtil.renderPng(context, receiptText, cols)
+                            val uri = FileProvider.getUriForFile(
+                                context,
+                                "${BuildConfig.APPLICATION_ID}.fileprovider",
+                                file
+                            )
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "image/png"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                putExtra(Intent.EXTRA_TEXT, "Nota transaksi ${lastTx.transactionNo}")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(Intent.createChooser(intent, "Bagikan nota ke WhatsApp"))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Bagikan Nota (PNG) ke WhatsApp")
+                    }
+                }
+            },
+            confirmButton = { Button(onClick = { showPreview = false }) { Text("Tutup") } }
+        )
     }
 }

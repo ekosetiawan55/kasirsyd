@@ -4,7 +4,7 @@ Aplikasi kasir (Point of Sale) Android untuk toko kelontong, dibangun dengan **K
 
 - **Package:** `com.poskelontong.app`
 - **Bahasa / SDK:** Kotlin, `minSdk 24`, `compileSdk`/`targetSdk 34`
-- **Versi:** `1.1.7` (versionCode 5)
+- **Versi:** `1.2.0` (versionCode 6)
 - **Database:** Room `pos_kelontong_db` (versi 3, `fallbackToDestructiveMigration`)
 
 ---
@@ -27,6 +27,11 @@ Aplikasi kasir (Point of Sale) Android untuk toko kelontong, dibangun dengan **K
 | Pengaturan Toko | Selesai | Edit identitas, ubah PIN, kontak admin |
 | CI/CD | Selesai | GitHub Actions build APK release + GitHub Release |
 | Cek & Install Update | Selesai | Cek rilis terbaru via GitHub API, download APK, install |
+| PIN disamarkan | Selesai | Ikon mata untuk tampilkan/sembunyikan PIN |
+| Scan Barcode/QR | Selesai | Kamera + ML Kit + suara beep, isi field barcode saat tambah produk |
+| Preview & share nota | Selesai | Preview format ESC/POS asli + bagikan PNG ke WhatsApp |
+| Backup & Restore DB | Selesai | Ekspor/pullihkan database Room via FileProvider |
+| Sync Google | Segera hadir | Tombol placeholder di Pengaturan |
 
 ---
 

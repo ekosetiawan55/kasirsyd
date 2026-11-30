@@ -19,6 +19,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +42,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.poskelontong.app.data.local.entity.Store
@@ -192,17 +196,27 @@ fun Step2(
     pinOwnerConfirm: String, onPinOwnerConfirm: (String) -> Unit,
     pinCashier: String, onPinCashier: (String) -> Unit
 ) {
+    var pinVisible by remember { mutableStateOf(false) }
+    val pinTransformation = if (pinVisible) VisualTransformation.None else PasswordVisualTransformation()
+    val pinEye: @Composable () -> Unit = {
+        IconButton(onClick = { pinVisible = !pinVisible }) {
+            Icon(
+                if (pinVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                contentDescription = if (pinVisible) "Sembunyikan PIN" else "Tampilkan PIN"
+            )
+        }
+    }
     GlassCard(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text("Langkah 2: Owner & Keamanan", style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(12.dp))
             OutlinedTextField(value = ownerName, onValueChange = onOwnerName, label = { Text("Nama Owner *") }, modifier = Modifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(value = pinOwner, onValueChange = onPinOwner, label = { Text("PIN Owner (4-6 digit) *") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = pinOwner, onValueChange = onPinOwner, label = { Text("PIN Owner (4-6 digit) *") }, modifier = Modifier.fillMaxWidth(), visualTransformation = pinTransformation, trailingIcon = pinEye)
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(value = pinOwnerConfirm, onValueChange = onPinOwnerConfirm, label = { Text("Konfirmasi PIN Owner *") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = pinOwnerConfirm, onValueChange = onPinOwnerConfirm, label = { Text("Konfirmasi PIN Owner *") }, modifier = Modifier.fillMaxWidth(), visualTransformation = pinTransformation, trailingIcon = pinEye)
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(value = pinCashier, onValueChange = onPinCashier, label = { Text("PIN Kasir Pertama (opsional)") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = pinCashier, onValueChange = onPinCashier, label = { Text("PIN Kasir Pertama (opsional)") }, modifier = Modifier.fillMaxWidth(), visualTransformation = pinTransformation, trailingIcon = pinEye)
         }
     }
 }

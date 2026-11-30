@@ -2,6 +2,8 @@ package com.poskelontong.app.ui.screen.store
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -35,16 +39,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.navigation.NavHostController
 import com.poskelontong.app.BuildConfig
+import com.poskelontong.app.data.local.PosDatabase
 import com.poskelontong.app.data.local.entity.Store
 import com.poskelontong.app.data.repository.StoreRepository
 import com.poskelontong.app.data.repository.UpdateRepository
 import com.poskelontong.app.data.repository.UpdateResult
 import com.poskelontong.app.data.repository.DownloadResult
 import com.poskelontong.app.ui.theme.GlassCard
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 @Composable
 fun StoreSettingsScreen(navController: NavHostController) {
@@ -62,6 +73,53 @@ fun StoreSettingsScreen(navController: NavHostController) {
     var updateResult by remember { mutableStateOf<UpdateResult?>(null) }
     var downloadState by remember { mutableStateOf<DownloadResult?>(null) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
+
+    val restoreLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch(Dispatchers.IO) {
+                try {
+                    PosDatabase.closeAndReset()
+                    val dbFile = context.getDatabasePath("pos_kelontong_db")
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        dbFile.outputStream().use { out -> input.copyTo(out) }
+                    }
+                    withContext(Dispatchers.Main) {
+                        infoMessage = "Database berhasil dipulihkan. Silakan restart aplikasi."
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        infoMessage = "Gagal memulihkan database: ${e.message}"
+                    }
+                }
+            }
+        }
+    }
+
+    fun backupDatabase() {
+        scope.launch(Dispatchers.IO) {
+            try {
+                val dbFile = context.getDatabasePath("pos_kelontong_db")
+                val dir = File(context.getExternalFilesDir("backup"), "db").apply { mkdirs() }
+                val out = File(dir, "pos_kelontong_${System.currentTimeMillis()}.db")
+                dbFile.copyTo(out, overwrite = true)
+                File(dbFile.path + "-wal").takeIf { it.exists() }?.copyTo(File(out.path + "-wal"), true)
+                File(dbFile.path + "-shm").takeIf { it.exists() }?.copyTo(File(out.path + "-shm"), true)
+                val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.fileprovider", out)
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/octet-stream"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                withContext(Dispatchers.Main) {
+                    context.startActivity(Intent.createChooser(intent, "Bagikan Backup Database"))
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { infoMessage = "Gagal backup: ${e.message}" }
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         currentStore = storeRepo.getStore()
@@ -121,6 +179,28 @@ fun StoreSettingsScreen(navController: NavHostController) {
             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
         ) {
             Text("Pengaturan Printer")
+        }
+
+        OutlinedButton(
+            onClick = { backupDatabase() },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+        ) {
+            Text("Backup Database")
+        }
+
+        OutlinedButton(
+            onClick = { restoreLauncher.launch(arrayOf("*/*")) },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+        ) {
+            Text("Pulihkan Database")
+        }
+
+        OutlinedButton(
+            onClick = {},
+            enabled = false,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+        ) {
+            Text("Sync ke Google (Segera Hadir)")
         }
 
         OutlinedButton(
@@ -226,6 +306,16 @@ fun StoreSettingsScreen(navController: NavHostController) {
     if (showPinDialog) {
         var pinOwner by remember { mutableStateOf(currentStore?.pinOwner ?: "") }
         var pinCashier by remember { mutableStateOf(currentStore?.pinCashier ?: "") }
+        var pinVisible by remember { mutableStateOf(false) }
+        val pinTransformation = if (pinVisible) VisualTransformation.None else PasswordVisualTransformation()
+        val pinEye: @Composable () -> Unit = {
+            IconButton(onClick = { pinVisible = !pinVisible }) {
+                Icon(
+                    if (pinVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                    contentDescription = if (pinVisible) "Sembunyikan PIN" else "Tampilkan PIN"
+                )
+            }
+        }
 
         AlertDialog(
             onDismissRequest = { showPinDialog = false },
@@ -237,7 +327,9 @@ fun StoreSettingsScreen(navController: NavHostController) {
                         onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) pinOwner = it },
                         label = { Text("PIN Owner (4-6 digit) *") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = pinTransformation,
+                        trailingIcon = pinEye
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     OutlinedTextField(
@@ -245,7 +337,9 @@ fun StoreSettingsScreen(navController: NavHostController) {
                         onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) pinCashier = it },
                         label = { Text("PIN Kasir (4-6 digit) *") },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = pinTransformation,
+                        trailingIcon = pinEye
                     )
                 }
             },
@@ -302,6 +396,12 @@ fun StoreSettingsScreen(navController: NavHostController) {
                             val rel = (updateResult as UpdateResult.Available).release
                             Text("Versi terbaru: ${rel.version}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                             Text("Versi Anda: ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "Data toko, produk, transaksi, dan pelanggan Anda aman — pembaruan hanya mengganti aplikasi, bukan database.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                             Spacer(Modifier.height(8.dp))
                             Text("Catatan rilis:", style = MaterialTheme.typography.labelMedium)
                             Text(rel.notes.take(500), style = MaterialTheme.typography.bodySmall)

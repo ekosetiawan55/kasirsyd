@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +28,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.compose.ui.platform.LocalContext
@@ -41,6 +45,7 @@ fun PinLockScreen(navController: NavHostController) {
     val context = LocalContext.current
     val storeRepo = remember { StoreRepository(context) }
     var pin by remember { mutableStateOf("") }
+    var pinVisible by remember { mutableStateOf(false) }
     var role by remember { mutableStateOf("OWNER") }
     var attempts by remember { mutableIntStateOf(0) }
     var lockedUntil by remember { mutableStateOf(0L) }
@@ -73,7 +78,16 @@ fun PinLockScreen(navController: NavHostController) {
                 label = { Text("PIN (4-6 digit)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) }
+                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                visualTransformation = if (pinVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { pinVisible = !pinVisible }) {
+                        Icon(
+                            if (pinVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                            contentDescription = if (pinVisible) "Sembunyikan PIN" else "Tampilkan PIN"
+                        )
+                    }
+                }
             )
 
             Spacer(modifier = Modifier.height(16.dp))

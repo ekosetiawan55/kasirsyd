@@ -25,6 +25,7 @@ import com.poskelontong.app.ui.screen.splash.SplashScreen
 import com.poskelontong.app.ui.screen.store.StoreSettingsScreen
 import com.poskelontong.app.ui.screen.printer.PrinterSettingsScreen
 import com.poskelontong.app.ui.screen.cash.CashSessionScreen
+import com.poskelontong.app.ui.screen.scanner.BarcodeScannerScreen
 
 object NavRoute {
     const val splash = "splash"
@@ -40,6 +41,7 @@ object NavRoute {
     const val reports = "reports"
     const val printer = "printer"
     const val settings = "settings"
+    const val scanner = "scanner"
 }
 
 @Composable
@@ -73,6 +75,7 @@ fun AppNavGraph() {
             composable(NavRoute.reports) { ReportsScreen(navController) }
             composable(NavRoute.printer) { PrinterSettingsScreen(navController) }
             composable(NavRoute.settings) { StoreSettingsScreen(navController) }
+            composable(NavRoute.scanner) { BarcodeScannerScreen(navController) }
         }
     }
 }

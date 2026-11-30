@@ -44,5 +44,11 @@ abstract class PosDatabase : RoomDatabase() {
                 instance
             }
         }
+
+        /** Tutup koneksi & hapus singleton (dipakai saat restore database). */
+        fun closeAndReset() {
+            INSTANCE?.close()
+            INSTANCE = null
+        }
     }
 }

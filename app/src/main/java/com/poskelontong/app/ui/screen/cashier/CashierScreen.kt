@@ -1,5 +1,6 @@
 package com.poskelontong.app.ui.screen.cashier
 
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,7 +50,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.navigation.NavHostController
+import com.poskelontong.app.BuildConfig
 import com.poskelontong.app.data.local.entity.Product
 import com.poskelontong.app.data.local.entity.StockMovement
 import com.poskelontong.app.data.local.entity.Store
@@ -58,6 +61,7 @@ import com.poskelontong.app.data.local.entity.TransactionItem
 import com.poskelontong.app.data.repository.PosRepository
 import com.poskelontong.app.data.repository.StoreRepository
 import com.poskelontong.app.ui.theme.GlassCard
+import com.poskelontong.app.ui.util.ReceiptUtil
 import com.poskelontong.app.ui.util.rememberWindowWidth
 import com.poskelontong.app.ui.util.supportsTwoPane
 import kotlinx.coroutines.launch
@@ -144,7 +148,9 @@ fun CashierScreen(navController: NavHostController) {
             search = search,
             onSearch = { search = it },
             filtered = filtered,
-            onAdd = { addToCart(cart, it) }
+            onAdd = { addToCart(cart, it) },
+            cartCount = cart.size,
+            onOpenCart = if (windowWidth.supportsTwoPane) null else { { selectedTab = 1 } }
         )
     }
 
@@ -220,6 +226,27 @@ fun CashierScreen(navController: NavHostController) {
                         Text("Diterima: ${formatRp(tx.cashTendered)}")
                         Text("Kembalian: ${formatRp(tx.change)}")
                     }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(onClick = {
+                        val text = ReceiptUtil.buildReceiptText(
+                            storeInfo ?: com.poskelontong.app.data.local.entity.Store(),
+                            tx,
+                            successDialogItems
+                        )
+                        val file = ReceiptUtil.renderPng(context, text)
+                        val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.fileprovider", file)
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "image/png"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(Intent.EXTRA_TEXT, "Nota transaksi ${tx.transactionNo}")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "Bagikan nota ke WhatsApp"))
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.ShoppingCart, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Bagikan Nota (PNG) ke WhatsApp")
+                    }
                 }
             },
             confirmButton = {
@@ -245,7 +272,9 @@ private fun CatalogPanel(
     search: String,
     onSearch: (String) -> Unit,
     filtered: List<Product>,
-    onAdd: (Product) -> Unit
+    onAdd: (Product) -> Unit,
+    cartCount: Int = 0,
+    onOpenCart: (() -> Unit)? = null
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -267,13 +296,13 @@ private fun CatalogPanel(
         Spacer(modifier = Modifier.height(8.dp))
 
         if (filtered.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text("Tidak ada produk", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(130.dp),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.weight(1f).fillMaxWidth()
             ) {
                 items(filtered, key = { it.id }) { p ->
                     GlassCard(
@@ -301,6 +330,15 @@ private fun CatalogPanel(
                         }
                     }
                 }
+            }
+        }
+
+        if (onOpenCart != null && cartCount > 0) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(onClick = onOpenCart, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.ShoppingCart, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Lihat Keranjang ($cartCount item)")
             }
         }
     }
