@@ -39,12 +39,12 @@ object ReceiptUtil {
         sb.appendLine(separator('-'))
 
         items.forEach { item ->
-            val nameCol = (cols - 10).coerceAtLeast(1)
-            sb.appendLine(
-                item.productName.take(nameCol).padEnd(nameCol) +
-                    String.format(Locale.US, "%8s", item.qty.toInt())
-            )
-            sb.appendLine("  " + rp((item.price * item.qty).toLong()))
+            // Nama barang tidak dipotong — dibungkus ke beberapa baris bila panjang
+            wrapText(item.productName, cols).forEach { line -> sb.appendLine(line) }
+            val qtyText = if (item.qty % 1.0 == 0.0) item.qty.toInt().toString()
+                          else String.format(Locale.US, "%.1f", item.qty)
+            val label = "  $qtyText x ${rp(item.price)}"
+            appendRow(sb, label, rp((item.price * item.qty).toLong()), cols)
         }
         sb.appendLine(separator('-'))
 
@@ -94,6 +94,26 @@ object ReceiptUtil {
     private fun appendRow(sb: StringBuilder, label: String, value: String, cols: Int) {
         val room = (cols - value.length).coerceAtLeast(1)
         sb.appendLine(label.take(room).padEnd(room) + value)
+    }
+
+    /** Bungkus teks panjang menjadi beberapa baris maksimal `cols` karakter (putus di spasi). */
+    private fun wrapText(text: String, cols: Int): List<String> {
+        if (text.length <= cols) return listOf(text)
+        val result = mutableListOf<String>()
+        var current = ""
+        text.split(Regex("\\s+")).filter { it.isNotBlank() }.forEach { word ->
+            when {
+                word.length > cols -> {
+                    if (current.isNotBlank()) { result.add(current); current = "" }
+                    word.chunked(cols).forEach { result.add(it) }
+                }
+                current.isEmpty() -> current = word
+                current.length + 1 + word.length <= cols -> current += " $word"
+                else -> { result.add(current); current = word }
+            }
+        }
+        if (current.isNotBlank()) result.add(current)
+        return result.ifEmpty { listOf(text.take(cols)) }
     }
 
     private fun center(s: String, cols: Int): String {

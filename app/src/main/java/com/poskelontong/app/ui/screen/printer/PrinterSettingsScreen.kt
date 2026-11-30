@@ -66,12 +66,17 @@ fun PrinterSettingsScreen(navController: NavHostController) {
     var isPrinting by remember { mutableStateOf(false) }
     var store by remember { mutableStateOf<Store?>(null) }
     var showPreview by remember { mutableStateOf(false) }
+    var previewItems by remember { mutableStateOf<List<TransactionItem>>(emptyList()) }
 
     LaunchedEffect(Unit) { store = storeRepo.getStore() }
 
     val cols = if (paperSize == "80mm") 48 else 32
     val lastTx: Transaction = transactions.firstOrNull() ?: Transaction()
-    val previewItems: List<TransactionItem> = emptyList()
+
+    // Ambil item transaksi terakhir supaya nama barang muncul di nota
+    LaunchedEffect(lastTx.id) {
+        previewItems = if (lastTx.id != 0) posRepo.getItemsByTransaction(lastTx.id) else emptyList()
+    }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())) {
         // Header
