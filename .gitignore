@@ -7,3 +7,6 @@ local.properties
 captures/
 .keystore
 *.keystore.bkp
+
+.DS_Store
+**/.DS_Store
