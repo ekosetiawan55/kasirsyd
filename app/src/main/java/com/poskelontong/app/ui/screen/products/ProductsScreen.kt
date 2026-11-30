@@ -48,6 +48,10 @@ import com.poskelontong.app.data.local.entity.Product
 import com.poskelontong.app.data.local.entity.StockMovement
 import com.poskelontong.app.data.repository.PosRepository
 import com.poskelontong.app.ui.theme.GlassCard
+import com.poskelontong.app.ui.util.UppercaseKeyboard
+import com.poskelontong.app.ui.util.NumericKeyboard
+import com.poskelontong.app.ui.util.formatRupiahInput
+import com.poskelontong.app.ui.util.parseRupiah
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
@@ -67,7 +71,9 @@ fun ProductsScreen(navController: NavHostController) {
     LaunchedEffect(scannedBarcode) {
         if (!scannedBarcode.isNullOrBlank()) {
             search = scannedBarcode
-            editing = Product(barcode = scannedBarcode)
+            // Jika barcode sudah terdaftar, tampilkan data barang (nama langsung muncul)
+            val existing = repo.getProductByBarcode(scannedBarcode)
+            editing = existing ?: Product(barcode = scannedBarcode)
             navController.currentBackStackEntry?.savedStateHandle?.remove<String>("barcode")
         }
     }
@@ -171,8 +177,8 @@ fun ProductsScreen(navController: NavHostController) {
         var name by remember(product.id) { mutableStateOf(product.name) }
         var barcode by remember(product.id) { mutableStateOf(product.barcode ?: "") }
         var unit by remember(product.id) { mutableStateOf(product.unit) }
-        var costPrice by remember(product.id) { mutableStateOf(if (product.costPrice > 0) product.costPrice.toString() else "") }
-        var sellPrice by remember(product.id) { mutableStateOf(if (product.sellPrice > 0) product.sellPrice.toString() else "") }
+        var costPrice by remember(product.id) { mutableStateOf(if (product.costPrice > 0) formatRupiahInput(product.costPrice.toString()) else "") }
+        var sellPrice by remember(product.id) { mutableStateOf(if (product.sellPrice > 0) formatRupiahInput(product.sellPrice.toString()) else "") }
         var stock by remember(product.id) { mutableStateOf(product.stock.toString()) }
         var minStock by remember(product.id) { mutableStateOf(product.minStock.toString()) }
 
@@ -181,29 +187,29 @@ fun ProductsScreen(navController: NavHostController) {
             title = { Text(if (product.id == 0) "Tambah Produk Baru" else "Edit Produk") },
             text = {
                 Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Produk *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = name, onValueChange = { name = it.uppercase() }, label = { Text("Nama Produk *") }, singleLine = true, keyboardOptions = UppercaseKeyboard, modifier = Modifier.fillMaxWidth())
                     Spacer(modifier = Modifier.height(4.dp))
                     OutlinedTextField(value = barcode, onValueChange = { barcode = it }, label = { Text("Barcode (opsional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Satuan") }, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = stock, onValueChange = { stock = it }, label = { Text("Stok") }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = unit, onValueChange = { unit = it.uppercase() }, label = { Text("Satuan") }, singleLine = true, keyboardOptions = UppercaseKeyboard, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = stock, onValueChange = { stock = it.filter { c -> c.isDigit() } }, label = { Text("Stok") }, singleLine = true, keyboardOptions = NumericKeyboard, modifier = Modifier.weight(1f))
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        OutlinedTextField(value = costPrice, onValueChange = { costPrice = it }, label = { Text("Harga Modal") }, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = sellPrice, onValueChange = { sellPrice = it }, label = { Text("Harga Jual *") }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = costPrice, onValueChange = { costPrice = if (it.isEmpty()) "" else formatRupiahInput(it) }, label = { Text("Harga Modal") }, singleLine = true, keyboardOptions = NumericKeyboard, modifier = Modifier.weight(1f))
+                        OutlinedTextField(value = sellPrice, onValueChange = { sellPrice = if (it.isEmpty()) "" else formatRupiahInput(it) }, label = { Text("Harga Jual *") }, singleLine = true, keyboardOptions = NumericKeyboard, modifier = Modifier.weight(1f))
                     }
                     Spacer(modifier = Modifier.height(4.dp))
-                    OutlinedTextField(value = minStock, onValueChange = { minStock = it }, label = { Text("Min Stok Peringatan") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = minStock, onValueChange = { minStock = it.filter { c -> c.isDigit() } }, label = { Text("Min Stok Peringatan") }, singleLine = true, keyboardOptions = NumericKeyboard, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
                         scope.launch {
-                            val cPrice = costPrice.toLongOrNull() ?: 0L
-                            val sPrice = sellPrice.toLongOrNull() ?: 0L
+                            val cPrice = parseRupiah(costPrice)
+                            val sPrice = parseRupiah(sellPrice)
                             val stk = stock.toIntOrNull() ?: 0
                             val mStk = minStock.toIntOrNull() ?: 0
                             val updated = product.copy(

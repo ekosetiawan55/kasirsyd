@@ -44,6 +44,10 @@ import com.poskelontong.app.data.local.entity.Customer
 import com.poskelontong.app.data.local.entity.DebtPayment
 import com.poskelontong.app.data.repository.PosRepository
 import com.poskelontong.app.ui.theme.GlassCard
+import com.poskelontong.app.ui.util.UppercaseKeyboard
+import com.poskelontong.app.ui.util.NumericKeyboard
+import com.poskelontong.app.ui.util.formatRupiahInput
+import com.poskelontong.app.ui.util.parseRupiah
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
@@ -149,20 +153,20 @@ fun CustomersScreen(navController: NavHostController) {
             title = { Text("Tambah Pelanggan Baru") },
             text = {
                 Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Pelanggan *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = name, onValueChange = { name = it.uppercase() }, label = { Text("Nama Pelanggan *") }, singleLine = true, keyboardOptions = UppercaseKeyboard, modifier = Modifier.fillMaxWidth())
                     Spacer(modifier = Modifier.height(6.dp))
-                    OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("No WhatsApp (mis. 08123...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("No WhatsApp (mis. 08123...)") }, singleLine = true, keyboardOptions = NumericKeyboard, modifier = Modifier.fillMaxWidth())
                     Spacer(modifier = Modifier.height(6.dp))
                     OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Alamat") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(modifier = Modifier.height(6.dp))
-                    OutlinedTextField(value = initialDebt, onValueChange = { initialDebt = it }, label = { Text("Hutang Awal (jika ada)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = initialDebt, onValueChange = { initialDebt = if (it.isEmpty()) "" else formatRupiahInput(it) }, label = { Text("Hutang Awal (jika ada)") }, singleLine = true, keyboardOptions = NumericKeyboard, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
                         scope.launch {
-                            val debtVal = initialDebt.toLongOrNull() ?: 0L
+                            val debtVal = parseRupiah(initialDebt)
                             repo.saveCustomer(
                                 Customer(
                                     id = 0,
@@ -192,7 +196,7 @@ fun CustomersScreen(navController: NavHostController) {
 
     // Dialog Bayar Bon
     payingCustomer?.let { customer ->
-        var payAmount by remember { mutableStateOf(customer.debt.toString()) }
+        var payAmount by remember { mutableStateOf(formatRupiahInput(customer.debt.toString())) }
         var payNote by remember { mutableStateOf("Pembayaran Bon") }
 
         AlertDialog(
@@ -202,16 +206,16 @@ fun CustomersScreen(navController: NavHostController) {
                 Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     Text("Total Hutang: ${formatRp(customer.debt)}", style = MaterialTheme.typography.bodyMedium)
                     Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(value = payAmount, onValueChange = { payAmount = it }, label = { Text("Jumlah Pembayaran") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = payAmount, onValueChange = { payAmount = if (it.isEmpty()) "" else formatRupiahInput(it) }, label = { Text("Jumlah Pembayaran") }, singleLine = true, keyboardOptions = NumericKeyboard, modifier = Modifier.fillMaxWidth())
                     Spacer(modifier = Modifier.height(6.dp))
-                    OutlinedTextField(value = payNote, onValueChange = { payNote = it }, label = { Text("Catatan") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = payNote, onValueChange = { payNote = it.uppercase() }, label = { Text("Catatan") }, singleLine = true, keyboardOptions = UppercaseKeyboard, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
                         scope.launch {
-                            val amount = payAmount.toLongOrNull() ?: 0L
+                            val amount = parseRupiah(payAmount)
                             if (amount > 0) {
                                 repo.saveDebtPayment(
                                     DebtPayment(
@@ -229,7 +233,7 @@ fun CustomersScreen(navController: NavHostController) {
                             payingCustomer = null
                         }
                     },
-                    enabled = (payAmount.toLongOrNull() ?: 0L) > 0
+                    enabled = parseRupiah(payAmount) > 0
                 ) {
                     Text("Konfirmasi Bayar")
                 }

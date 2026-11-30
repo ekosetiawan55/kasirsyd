@@ -62,6 +62,10 @@ import com.poskelontong.app.data.repository.PosRepository
 import com.poskelontong.app.data.repository.StoreRepository
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.util.ReceiptUtil
+import com.poskelontong.app.ui.util.formatRupiahInput
+import com.poskelontong.app.ui.util.parseRupiah
+import com.poskelontong.app.ui.util.NumericKeyboard
+import com.poskelontong.app.ui.util.DecimalKeyboard
 import com.poskelontong.app.ui.util.rememberWindowWidth
 import com.poskelontong.app.ui.util.supportsTwoPane
 import kotlinx.coroutines.launch
@@ -108,15 +112,15 @@ fun CashierScreen(navController: NavHostController) {
     val discountVal = remember(discountInput, rawSubtotal) {
         val trimmed = discountInput.trim()
         if (trimmed.endsWith("%")) {
-            val pct = trimmed.removeSuffix("%").toDoubleOrNull() ?: 0.0
+            val pct = trimmed.removeSuffix("%").filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
             (rawSubtotal * (pct / 100.0)).toLong()
         } else {
-            trimmed.toLongOrNull() ?: 0L
+            parseRupiah(trimmed)
         }.coerceIn(0L, rawSubtotal)
     }
 
     val total = (rawSubtotal - discountVal).coerceAtLeast(0L)
-    val tendered = cashTenderedInput.toLongOrNull() ?: total
+    val tendered = parseRupiah(cashTenderedInput).takeIf { it > 0 } ?: total
     val change = (tendered - total).coerceAtLeast(0L)
 
     // Aksi checkout (dipakai tombol Tunai/QRIS/Transfer/BON)
@@ -160,12 +164,20 @@ fun CashierScreen(navController: NavHostController) {
             onQtyChange = { item, newQty -> updateCartQty(cart, item, newQty) },
             onRemove = { cart.remove(it) },
             discountInput = discountInput,
-            onDiscount = { discountInput = it },
+            onDiscount = { raw ->
+                discountInput = when {
+                    raw.isEmpty() -> ""
+                    raw.trim().endsWith("%") -> raw.filter { it.isDigit() || it == '%' }
+                    else -> formatRupiahInput(raw)
+                }
+            },
             rawSubtotal = rawSubtotal,
             discountVal = discountVal,
             total = total,
-            onQuickCash = { cashTenderedInput = it.toString() },
-            onPas = { cashTenderedInput = total.toString() },
+            cashTenderedInput = cashTenderedInput,
+            onCashTendered = { raw -> cashTenderedInput = if (raw.isEmpty()) "" else formatRupiahInput(raw) },
+            onQuickCash = { cashTenderedInput = formatRupiahInput(it.toString()) },
+            onPas = { cashTenderedInput = formatRupiahInput(total.toString()) },
             onCheckout = { method -> checkout(method, if (method == "CASH") tendered else total, if (method == "CASH") change else 0L) }
         )
     }
@@ -354,6 +366,8 @@ private fun CartPanel(
     rawSubtotal: Long,
     discountVal: Long,
     total: Long,
+    cashTenderedInput: String,
+    onCashTendered: (String) -> Unit,
     onQuickCash: (Long) -> Unit,
     onPas: () -> Unit,
     onCheckout: (String) -> Unit
@@ -388,12 +402,23 @@ private fun CartPanel(
         OutlinedTextField(
             value = discountInput,
             onValueChange = onDiscount,
-            label = { Text("Diskon (misal: 10% atau 5000)") },
+            label = { Text("Diskon (misal: 10% atau  Rp 5.000)") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
 
         Spacer(modifier = Modifier.height(4.dp))
+
+        // Uang diterima — input manual with format Rp + keyboard angka
+        OutlinedTextField(
+            value = cashTenderedInput,
+            onValueChange = onCashTendered,
+            label = { Text("Uang Diterima (Rp)") },
+            placeholder = { Text(if (cashTenderedInput.isEmpty()) formatRupiahInput(total.toString()) else "") },
+            singleLine = true,
+            keyboardOptions = NumericKeyboard,
+            modifier = Modifier.fillMaxWidth()
+        )
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Subtotal:", style = MaterialTheme.typography.bodyMedium)
@@ -403,6 +428,12 @@ private fun CartPanel(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Diskon:", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 Text("-${formatRp(discountVal)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            }
+        }
+        if (cashTenderedInput.isNotEmpty()) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Kembalian:", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                Text(formatRp((parseRupiah(cashTenderedInput) - total).coerceAtLeast(0L)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -484,9 +515,18 @@ fun CartRow(item: CartItem, onQtyChange: (Double) -> Unit, onRemove: () -> Unit)
         IconButton(onClick = { onQtyChange(item.qty - 1.0) }) {
             Icon(Icons.Default.Close, contentDescription = "Kurang")
         }
-        Text(
-            if (item.qty % 1.0 == 0.0) "${item.qty.toInt()}" else String.format(Locale.US, "%.1f", item.qty),
-            style = MaterialTheme.typography.bodyMedium
+        var qtyText by remember(item.qty) { mutableStateOf(if (item.qty % 1.0 == 0.0) item.qty.toInt().toString() else String.format(Locale.US, "%.1f", item.qty)) }
+        OutlinedTextField(
+            value = qtyText,
+            onValueChange = { raw ->
+                val cleaned = raw.filter { it.isDigit() || it == '.' }
+                qtyText = cleaned
+                cleaned.toDoubleOrNull()?.let { onQtyChange(it) }
+            },
+            singleLine = true,
+            keyboardOptions = DecimalKeyboard,
+            modifier = Modifier.width(64.dp),
+            textStyle = androidx.compose.ui.text.TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         )
         IconButton(onClick = { onQtyChange(item.qty + 1.0) }) {
             Icon(Icons.Default.Add, contentDescription = "Tambah")

@@ -37,6 +37,10 @@ import androidx.navigation.NavHostController
 import com.poskelontong.app.data.local.entity.Expense
 import com.poskelontong.app.data.repository.PosRepository
 import com.poskelontong.app.ui.theme.GlassCard
+import com.poskelontong.app.ui.util.UppercaseKeyboard
+import com.poskelontong.app.ui.util.NumericKeyboard
+import com.poskelontong.app.ui.util.formatRupiahInput
+import com.poskelontong.app.ui.util.parseRupiah
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -92,32 +96,35 @@ fun ExpensesScreen(navController: NavHostController) {
 
                 OutlinedTextField(
                     value = category,
-                    onValueChange = { category = it },
+                    onValueChange = { category = it.uppercase() },
                     label = { Text("Kategori Pengeluaran *") },
                     singleLine = true,
+                    keyboardOptions = UppercaseKeyboard,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
                     value = amount,
-                    onValueChange = { amount = it },
+                    onValueChange = { amount = if (it.isEmpty()) "" else formatRupiahInput(it) },
                     label = { Text("Jumlah (Rp) *") },
                     singleLine = true,
+                    keyboardOptions = NumericKeyboard,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
                     value = note,
-                    onValueChange = { note = it },
+                    onValueChange = { note = it.uppercase() },
                     label = { Text("Catatan / Keterangan (opsional)") },
                     singleLine = true,
+                    keyboardOptions = UppercaseKeyboard,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Button(
                     onClick = {
                         scope.launch {
-                            val parsedAmount = amount.toLongOrNull() ?: 0L
+                            val parsedAmount = parseRupiah(amount)
                             if (category.isNotBlank() && parsedAmount > 0) {
                                 repo.saveExpense(
                                     Expense(
@@ -135,7 +142,7 @@ fun ExpensesScreen(navController: NavHostController) {
                             }
                         }
                     },
-                    enabled = category.isNotBlank() && (amount.toLongOrNull() ?: 0L) > 0,
+                    enabled = category.isNotBlank() && parseRupiah(amount) > 0,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Simpan Pengeluaran")

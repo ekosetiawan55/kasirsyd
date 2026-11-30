@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.poskelontong.app.data.repository.StoreRepository
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.theme.SimpleSegmentedButtons
+import com.poskelontong.app.ui.util.NumericKeyboard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -88,7 +89,8 @@ fun PinLockScreen(navController: NavHostController) {
                             contentDescription = if (pinVisible) "Sembunyikan PIN" else "Tampilkan PIN"
                         )
                     }
-                }
+                },
+                keyboardOptions = NumericKeyboard
             )
 
             Spacer(modifier = Modifier.height(16.dp))

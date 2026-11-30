@@ -52,6 +52,8 @@ import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.theme.SimpleSegmentedButtons
 import com.poskelontong.app.ui.util.rememberWindowWidth
 import com.poskelontong.app.ui.util.supportsTwoPane
+import com.poskelontong.app.ui.util.UppercaseKeyboard
+import com.poskelontong.app.ui.util.NumericKeyboard
 import kotlinx.coroutines.launch
 
 data class Bank(val name: String = "", val accountNo: String = "", val accountName: String = "")
@@ -210,13 +212,13 @@ fun Step2(
         Column(modifier = Modifier.padding(16.dp)) {
             Text("Langkah 2: Owner & Keamanan", style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(value = ownerName, onValueChange = onOwnerName, label = { Text("Nama Owner *") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = ownerName, onValueChange = { ownerName = it.uppercase() }, label = { Text("Nama Owner *") }, modifier = Modifier.fillMaxWidth(), keyboardOptions = UppercaseKeyboard)
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(value = pinOwner, onValueChange = onPinOwner, label = { Text("PIN Owner (4-6 digit) *") }, modifier = Modifier.fillMaxWidth(), visualTransformation = pinTransformation, trailingIcon = pinEye)
+            OutlinedTextField(value = pinOwner, onValueChange = onPinOwner, label = { Text("PIN Owner (4-6 digit) *") }, modifier = Modifier.fillMaxWidth(), visualTransformation = pinTransformation, trailingIcon = pinEye, keyboardOptions = NumericKeyboard)
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(value = pinOwnerConfirm, onValueChange = onPinOwnerConfirm, label = { Text("Konfirmasi PIN Owner *") }, modifier = Modifier.fillMaxWidth(), visualTransformation = pinTransformation, trailingIcon = pinEye)
+            OutlinedTextField(value = pinOwnerConfirm, onValueChange = onPinOwnerConfirm, label = { Text("Konfirmasi PIN Owner *") }, modifier = Modifier.fillMaxWidth(), visualTransformation = pinTransformation, trailingIcon = pinEye, keyboardOptions = NumericKeyboard)
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(value = pinCashier, onValueChange = onPinCashier, label = { Text("PIN Kasir Pertama (opsional)") }, modifier = Modifier.fillMaxWidth(), visualTransformation = pinTransformation, trailingIcon = pinEye)
+            OutlinedTextField(value = pinCashier, onValueChange = onPinCashier, label = { Text("PIN Kasir Pertama (opsional)") }, modifier = Modifier.fillMaxWidth(), visualTransformation = pinTransformation, trailingIcon = pinEye, keyboardOptions = NumericKeyboard)
         }
     }
 }

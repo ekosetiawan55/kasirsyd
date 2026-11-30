@@ -52,6 +52,8 @@ import com.poskelontong.app.data.repository.UpdateRepository
 import com.poskelontong.app.data.repository.UpdateResult
 import com.poskelontong.app.data.repository.DownloadResult
 import com.poskelontong.app.ui.theme.GlassCard
+import com.poskelontong.app.ui.util.UppercaseKeyboard
+import com.poskelontong.app.ui.util.NumericKeyboard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -329,7 +331,8 @@ fun StoreSettingsScreen(navController: NavHostController) {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         visualTransformation = pinTransformation,
-                        trailingIcon = pinEye
+                        trailingIcon = pinEye,
+                        keyboardOptions = NumericKeyboard
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     OutlinedTextField(
@@ -339,7 +342,8 @@ fun StoreSettingsScreen(navController: NavHostController) {
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                         visualTransformation = pinTransformation,
-                        trailingIcon = pinEye
+                        trailingIcon = pinEye,
+                        keyboardOptions = NumericKeyboard
                     )
                 }
             },

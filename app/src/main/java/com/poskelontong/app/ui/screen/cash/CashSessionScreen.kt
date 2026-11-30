@@ -33,6 +33,9 @@ import androidx.navigation.NavHostController
 import com.poskelontong.app.data.local.entity.CashSession
 import com.poskelontong.app.data.repository.PosRepository
 import com.poskelontong.app.ui.theme.GlassCard
+import com.poskelontong.app.ui.util.NumericKeyboard
+import com.poskelontong.app.ui.util.formatRupiahInput
+import com.poskelontong.app.ui.util.parseRupiah
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -47,7 +50,7 @@ fun CashSessionScreen(navController: NavHostController) {
     val sessions by repo.getCashSessions().collectAsState(initial = emptyList())
     val transactions by repo.getTransactions().collectAsState(initial = emptyList())
 
-    var openingAmount by remember { mutableStateOf("0") }
+    var openingAmount by remember { mutableStateOf("") }
     var closingAmount by remember { mutableStateOf("") }
 
     val openSession = sessions.firstOrNull { it.status == "OPEN" }
@@ -87,9 +90,10 @@ fun CashSessionScreen(navController: NavHostController) {
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
                         value = openingAmount,
-                        onValueChange = { openingAmount = it },
+                        onValueChange = { openingAmount = if (it.isEmpty()) "" else formatRupiahInput(it) },
                         label = { Text("Modal Awal Laci Kasir (Rp)") },
                         singleLine = true,
+                        keyboardOptions = NumericKeyboard,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(12.dp))
@@ -99,13 +103,13 @@ fun CashSessionScreen(navController: NavHostController) {
                                 repo.saveSession(
                                     CashSession(
                                         id = 0,
-                                        openingAmount = openingAmount.toLongOrNull() ?: 0L,
+                                        openingAmount = parseRupiah(openingAmount),
                                         status = "OPEN",
                                         openedAt = System.currentTimeMillis(),
                                         storeId = 1
                                     )
                                 )
-                                openingAmount = "0"
+                                openingAmount = ""
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
@@ -127,16 +131,17 @@ fun CashSessionScreen(navController: NavHostController) {
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
                         value = closingAmount,
-                        onValueChange = { closingAmount = it },
+                        onValueChange = { closingAmount = if (it.isEmpty()) "" else formatRupiahInput(it) },
                         label = { Text("Hitungan Fisik Uang Kasir (Rp)") },
                         singleLine = true,
+                        keyboardOptions = NumericKeyboard,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Button(
                         onClick = {
                             scope.launch {
-                                val closing = closingAmount.toLongOrNull() ?: expectedCash
+                                val closing = parseRupiah(closingAmount).takeIf { it > 0 } ?: expectedCash
                                 val diff = closing - expectedCash
                                 repo.updateSession(
                                     openSession.copy(
