@@ -4,7 +4,7 @@ Aplikasi kasir (Point of Sale) Android untuk toko kelontong, dibangun dengan **K
 
 - **Package:** `com.poskelontong.app`
 - **Bahasa / SDK:** Kotlin, `minSdk 24`, `compileSdk`/`targetSdk 34`
-- **Versi:** `1.2.4` (versionCode 8)
+- **Versi:** `1.2.7` (versionCode 11)
 - **Database:** Room `pos_kelontong_db` (versi 3, `fallbackToDestructiveMigration`)
 
 ---

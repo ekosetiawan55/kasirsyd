@@ -176,7 +176,7 @@ fun CashierScreen(navController: NavHostController) {
             discountVal = discountVal,
             total = total,
             cashTenderedInput = cashTenderedInput,
-            onCashTendered = { raw -> cashTenderedInput = raw.filter { it.isDigit() } },
+            onCashTendered = { raw -> cashTenderedInput = raw.filter { it.isDigit() }.trimStart('0') },
             onQuickCash = { cashTenderedInput = it.toString() },
             onPas = { cashTenderedInput = total.toString() },
             onCheckout = { method -> checkout(method, if (method == "CASH") tendered else total, if (method == "CASH") change else 0L) }
