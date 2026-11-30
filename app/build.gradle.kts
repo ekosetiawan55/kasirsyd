@@ -15,13 +15,13 @@ android {
         applicationId = "com.poskelontong.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.1.0"
+        versionCode = 4
+        versionName = "1.1.5"
 
         // BuildConfig untuk konfigurasi lisensi dan admin WhatsApp.
         // Mode testing internal: nilai ikut di-commit di repo.
         buildConfigField("String", "LICENSE_URL", "\"https://raw.githubusercontent.com/Syuhadak27/kasir/master/licenses.json\"")
-        buildConfigField("String", "ADMIN_WA", "\"6281234567890\"")
+        buildConfigField("String", "ADMIN_WA", "\"6285933678605\"")
         buildConfigField("String", "UPDATE_API", "\"https://api.github.com/repos/Syuhadak27/kasir/releases/latest\"")
 
     }
