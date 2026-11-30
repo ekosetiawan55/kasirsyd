@@ -101,8 +101,9 @@ object PdfExporter {
                     ellipsize("${tx.transactionNo}  •  ${tx.paymentMethod}", painter.normal(9.5f), CONTENT_W - 110f),
                     MARGIN, y, painter.normal(9.5f, Espresso)
                 )
-                canvas.drawText(date, PAGE_W - MARGIN - 100f, y, painter.right(8.5f, Mocha))
-                canvas.drawText(rp(tx.total), PAGE_W - MARGIN, y, painter.boldRight(9.5f, Green))
+                canvas.drawText(date, PAGE_W - MARGIN - 100f - painter.normal(8.5f, Mocha).measureText(date), y, painter.normal(8.5f, Mocha))
+                val totalText = rp(tx.total)
+                canvas.drawText(totalText, PAGE_W - MARGIN - painter.bold(9.5f, Green).measureText(totalText), y, painter.bold(9.5f, Green))
                 y += 18f
             }
         }
@@ -126,8 +127,9 @@ object PdfExporter {
                     ellipsize(label, painter.normal(9.5f), CONTENT_W - 110f),
                     MARGIN, y, painter.normal(9.5f, Espresso)
                 )
-                canvas.drawText(date, PAGE_W - MARGIN - 100f, y, painter.right(8.5f, Mocha))
-                canvas.drawText(rp(e.amount), PAGE_W - MARGIN, y, painter.boldRight(9.5f, Red))
+                canvas.drawText(date, PAGE_W - MARGIN - 100f - painter.normal(8.5f, Mocha).measureText(date), y, painter.normal(8.5f, Mocha))
+                val amountText = rp(e.amount)
+                canvas.drawText(amountText, PAGE_W - MARGIN - painter.bold(9.5f, Red).measureText(amountText), y, painter.bold(9.5f, Red))
                 y += 18f
             }
         }
@@ -137,7 +139,8 @@ object PdfExporter {
         canvas.drawLine(MARGIN, PAGE_H - 54f, PAGE_W - MARGIN, PAGE_H - 54f, painter.line())
         val stamp = "Dicetak " + SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
         canvas.drawText(stamp, MARGIN, PAGE_H - 36f, painter.normal(8f, Mocha))
-        canvas.drawText("Halaman $pageNo", PAGE_W - MARGIN, PAGE_H - 36f, painter.right(8f, Mocha))
+        val pageText = "Halaman $pageNo"
+        canvas.drawText(pageText, PAGE_W - MARGIN - painter.normal(8f, Mocha).measureText(pageText), PAGE_H - 36f, painter.normal(8f, Mocha))
         canvas.drawText("POS Kelontong • Laporan Keuangan", MARGIN, PAGE_H - 22f, painter.normal(7.5f, Mocha))
 
         doc.finishPage(page)
@@ -168,18 +171,15 @@ object PdfExporter {
         TextUtils.ellipsize(text, paint, maxWidth, TextUtils.TruncateAt.END).toString()
 
     private class Painter {
-        private fun base(size: Float, color: Int, bold: Boolean, alignment: Paint.Align = Paint.Align.LEFT): TextPaint =
+        private fun base(size: Float, color: Int, bold: Boolean): TextPaint =
             TextPaint().apply {
                 isAntiAlias = true
                 textSize = size
                 this.color = color
-                setAlign(alignment)
                 typeface = if (bold) Typeface.create(Typeface.DEFAULT, Typeface.BOLD) else Typeface.DEFAULT
             }
         fun normal(size: Float, color: Int = Espresso) = base(size, color, false)
         fun bold(size: Float, color: Int = Espresso) = base(size, color, true)
-        fun right(size: Float, color: Int = Espresso) = base(size, color, false, Paint.Align.RIGHT)
-        fun boldRight(size: Float, color: Int = Espresso) = base(size, color, true, Paint.Align.RIGHT)
         fun fill(color: Int) = Paint().apply { isAntiAlias = true; style = Paint.Style.FILL; this.color = color }
         fun line() = Paint().apply { isAntiAlias = true; color = Line; strokeWidth = 1f }
     }
