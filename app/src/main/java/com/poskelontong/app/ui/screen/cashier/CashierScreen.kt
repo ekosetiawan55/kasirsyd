@@ -439,7 +439,7 @@ private fun CartPanel(
                 ) {
                     quickCashButtons.forEach { amount ->
                         OutlinedButton(
-                            onClick = { onQuickCash((parseRupiah(cashTenderedInput) + amount).toString()) },
+                            onClick = { onQuickCash(parseRupiah(cashTenderedInput) + amount) },
                             modifier = Modifier.weight(1f),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)
                         ) {
