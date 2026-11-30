@@ -66,6 +66,7 @@ import com.poskelontong.app.ui.util.formatRupiahInput
 import com.poskelontong.app.ui.util.parseRupiah
 import com.poskelontong.app.ui.util.NumericKeyboard
 import com.poskelontong.app.ui.util.DecimalKeyboard
+import com.poskelontong.app.ui.util.RupiahVisualTransformation
 import com.poskelontong.app.ui.util.rememberWindowWidth
 import com.poskelontong.app.ui.util.supportsTwoPane
 import kotlinx.coroutines.launch
@@ -175,9 +176,9 @@ fun CashierScreen(navController: NavHostController) {
             discountVal = discountVal,
             total = total,
             cashTenderedInput = cashTenderedInput,
-            onCashTendered = { raw -> cashTenderedInput = if (raw.isEmpty()) "" else formatRupiahInput(raw) },
-            onQuickCash = { cashTenderedInput = formatRupiahInput(it.toString()) },
-            onPas = { cashTenderedInput = formatRupiahInput(total.toString()) },
+            onCashTendered = { raw -> cashTenderedInput = raw.filter { it.isDigit() } },
+            onQuickCash = { cashTenderedInput = it.toString() },
+            onPas = { cashTenderedInput = total.toString() },
             onCheckout = { method -> checkout(method, if (method == "CASH") tendered else total, if (method == "CASH") change else 0L) }
         )
     }
@@ -409,16 +410,67 @@ private fun CartPanel(
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Uang diterima — input manual with format Rp + keyboard angka
-        OutlinedTextField(
-            value = cashTenderedInput,
-            onValueChange = onCashTendered,
-            label = { Text("Uang Diterima (Rp)") },
-            placeholder = { Text(if (cashTenderedInput.isEmpty()) formatRupiahInput(total.toString()) else "") },
-            singleLine = true,
-            keyboardOptions = NumericKeyboard,
-            modifier = Modifier.fillMaxWidth()
-        )
+        // Pembayaran tunai — kartu agar lebih lega & jelas
+        GlassCard(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text("Uang Diterima", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(modifier = Modifier.height(4.dp))
+                OutlinedTextField(
+                    value = cashTenderedInput,
+                    onValueChange = onCashTendered,
+                    label = { Text("Nominal (Rp)") },
+                    placeholder = { Text("0") },
+                    singleLine = true,
+                    keyboardOptions = NumericKeyboard,
+                    visualTransformation = RupiahVisualTransformation,
+                    trailingIcon = {
+                        if (cashTenderedInput.isNotEmpty()) {
+                            IconButton(onClick = { onCashTendered("") }) {
+                                Icon(Icons.Default.Close, contentDescription = "Hapus")
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    quickCashButtons.forEach { amount ->
+                        OutlinedButton(
+                            onClick = { onQuickCash((parseRupiah(cashTenderedInput) + amount).toString()) },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)
+                        ) {
+                            Text("+${amount / 1000}k", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = onPas,
+                        modifier = Modifier.weight(1.2f),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)
+                    ) {
+                        Text("Pas", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Kembalian", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        formatRp((parseRupiah(cashTenderedInput).takeIf { it > 0 } ?: total) - total),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Subtotal:", style = MaterialTheme.typography.bodyMedium)
@@ -428,12 +480,6 @@ private fun CartPanel(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Diskon:", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 Text("-${formatRp(discountVal)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-            }
-        }
-        if (cashTenderedInput.isNotEmpty()) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Kembalian:", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                Text(formatRp((parseRupiah(cashTenderedInput) - total).coerceAtLeast(0L)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

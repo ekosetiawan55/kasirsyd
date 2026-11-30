@@ -1,8 +1,12 @@
 package com.poskelontong.app.ui.util
 
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -42,3 +46,33 @@ fun formatNumberInput(raw: String): String {
 
 fun parseNumber(formatted: String): Long =
     formatted.filter { it.isDigit() }.toLongOrNull() ?: 0L
+
+/**
+ * VisualTransformation untuk field uang: teks asli tetap digit polos,
+ * tapi tampilannya jadi "Rp 1.234.567". Cursor tidak lompat saat diketik.
+ */
+object RupiahVisualTransformation : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val digits = text.text.filter { it.isDigit() }
+        val formatted = if (digits.isEmpty()) "" else
+            "Rp " + NumberFormat.getNumberInstance(Locale("in", "ID")).format(digits.toLongOrNull() ?: 0L)
+
+        // Mapping offset: setiap digit asli -> posisi digit tersebut di teks tampilan
+        val prefixLen = if (digits.isEmpty()) 0 else 3 // "Rp "
+        val mapping = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int {
+                if (digits.isEmpty()) return 0
+                val before = digits.take(offset)
+                val grouped = NumberFormat.getNumberInstance(Locale("in", "ID")).format(before.toLongOrNull() ?: 0L)
+                return prefixLen + grouped.length
+            }
+            override fun transformedToOriginal(offset: Int): Int {
+                if (digits.isEmpty()) return 0
+                val raw = (offset - prefixLen).coerceAtLeast(0)
+                val visible = formatted.drop(prefixLen)
+                return visible.take(raw).count { it.isDigit() }.coerceAtMost(digits.length)
+            }
+        }
+        return TransformedText(AnnotatedString(formatted), mapping)
+    }
+}
