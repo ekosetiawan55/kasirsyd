@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -30,6 +31,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,6 +58,8 @@ import com.poskelontong.app.data.local.entity.TransactionItem
 import com.poskelontong.app.data.repository.PosRepository
 import com.poskelontong.app.data.repository.StoreRepository
 import com.poskelontong.app.ui.theme.GlassCard
+import com.poskelontong.app.ui.util.rememberWindowWidth
+import com.poskelontong.app.ui.util.supportsTwoPane
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -75,11 +80,14 @@ fun CashierScreen(navController: NavHostController) {
     val storeRepo = remember { StoreRepository(context) }
     val scope = rememberCoroutineScope()
     val products by repo.getProducts().collectAsState(initial = emptyList())
+    val windowWidth = rememberWindowWidth()
 
     var search by remember { mutableStateOf("") }
     val cart = remember { mutableStateListOf<CartItem>() }
     var discountInput by remember { mutableStateOf("") }
     var cashTenderedInput by remember { mutableStateOf("") }
+    // Tab aktif untuk mode HP (compact): 0 = Katalog, 1 = Keranjang
+    var selectedTab by remember { mutableStateOf(0) }
 
     // Dialog status
     var successDialogTx by remember { mutableStateOf<Transaction?>(null) }
@@ -107,6 +115,55 @@ fun CashierScreen(navController: NavHostController) {
     val tendered = cashTenderedInput.toLongOrNull() ?: total
     val change = (tendered - total).coerceAtLeast(0L)
 
+    // Aksi checkout (dipakai tombol Tunai/QRIS/Transfer/BON)
+    fun checkout(method: String, tender: Long, chg: Long) {
+        scope.launch {
+            storeInfo = storeRepo.getStore()
+            performCheckout(
+                repo = repo,
+                cart = cart,
+                rawSubtotal = rawSubtotal,
+                discount = discountVal,
+                total = total,
+                tendered = tender,
+                change = chg,
+                method = method,
+                onSuccess = { tx, items ->
+                    successDialogTx = tx
+                    successDialogItems = items
+                    cart.clear()
+                    discountInput = ""
+                    cashTenderedInput = ""
+                }
+            )
+        }
+    }
+
+    val catalogPanel: @Composable () -> Unit = {
+        CatalogPanel(
+            search = search,
+            onSearch = { search = it },
+            filtered = filtered,
+            onAdd = { addToCart(cart, it) }
+        )
+    }
+
+    val cartPanel: @Composable () -> Unit = {
+        CartPanel(
+            cart = cart,
+            onQtyChange = { item, newQty -> updateCartQty(cart, item, newQty) },
+            onRemove = { cart.remove(it) },
+            discountInput = discountInput,
+            onDiscount = { discountInput = it },
+            rawSubtotal = rawSubtotal,
+            discountVal = discountVal,
+            total = total,
+            onQuickCash = { cashTenderedInput = it.toString() },
+            onPas = { cashTenderedInput = total.toString() },
+            onCheckout = { method -> checkout(method, if (method == "CASH") tendered else total, if (method == "CASH") change else 0L) }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(8.dp)) {
         // Top navigation bar
         Row(
@@ -119,257 +176,31 @@ fun CashierScreen(navController: NavHostController) {
             Text("Kasir / Transaksi", style = MaterialTheme.typography.titleLarge)
         }
 
-        Row(modifier = Modifier.fillMaxSize()) {
-            // Kiri: Katalog Produk (60%)
-            Column(modifier = Modifier.weight(0.6f).padding(end = 8.dp)) {
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = { search = it },
-                    label = { Text("Cari produk atau barcode...") },
-                    modifier = Modifier.fillMaxWidth(),
-                    leadingIcon = { Icon(Icons.Default.Search, null) },
-                    trailingIcon = {
-                        if (search.isNotEmpty()) {
-                            IconButton(onClick = { search = "" }) {
-                                Icon(Icons.Default.Close, null)
-                            }
-                        }
-                    },
-                    singleLine = true
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                if (filtered.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Tidak ada produk", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(130.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(filtered, key = { it.id }) { p ->
-                            GlassCard(
-                                modifier = Modifier
-                                    .padding(4.dp)
-                                    .clickable { addToCart(cart, p) }
-                            ) {
-                                Column(modifier = Modifier.padding(8.dp)) {
-                                    Text(
-                                        p.name,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        formatRp(p.sellPrice),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Text(
-                                        "Stok: ${p.stock} ${p.unit}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (p.stock <= p.minStock) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+        if (windowWidth.supportsTwoPane) {
+            // Tablet / layar lebar: 2 panel berdampingan
+            Row(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.weight(0.6f).padding(end = 8.dp)) { catalogPanel() }
+                Column(modifier = Modifier.weight(0.4f).padding(start = 8.dp)) { cartPanel() }
             }
-
-            // Kanan: Keranjang & Pembayaran (40%)
-            Column(modifier = Modifier.weight(0.4f).padding(start = 8.dp)) {
-                Text("Keranjang Belanja (${cart.size})", style = MaterialTheme.typography.titleMedium)
-                Spacer(modifier = Modifier.height(4.dp))
-
-                LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    items(cart, key = { it.product.id }) { item ->
-                        CartRow(
-                            item = item,
-                            onQtyChange = { newQty -> updateCartQty(cart, item, newQty) },
-                            onRemove = { cart.remove(item) }
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Input Diskon
-                OutlinedTextField(
-                    value = discountInput,
-                    onValueChange = { discountInput = it },
-                    label = { Text("Diskon (misal: 10% atau 5000)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+        } else {
+            // HP / layar sempit: Tab Katalog | Keranjang
+            TabRow(selectedTabIndex = selectedTab) {
+                Tab(
+                    selected = selectedTab == 0,
+                    onClick = { selectedTab = 0 },
+                    text = { Text("Katalog (${filtered.size})") }
                 )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Subtotal:", style = MaterialTheme.typography.bodyMedium)
-                    Text(formatRp(rawSubtotal), style = MaterialTheme.typography.bodyMedium)
-                }
-                if (discountVal > 0) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Diskon:", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-                        Text("-${formatRp(discountVal)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-                    }
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("TOTAL:", style = MaterialTheme.typography.headlineSmall)
-                    Text(
-                        formatRp(total),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                // Tombol uang cepat
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    quickCashButtons.forEach { amount ->
-                        OutlinedButton(
-                            onClick = { cashTenderedInput = amount.toString() },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("${amount / 1000}k", style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = { cashTenderedInput = total.toString() },
-                        modifier = Modifier.weight(1.2f)
-                    ) {
-                        Text("Pas", style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Tombol Pembayaran
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                storeInfo = storeRepo.getStore()
-                                performCheckout(
-                                    repo = repo,
-                                    cart = cart,
-                                    rawSubtotal = rawSubtotal,
-                                    discount = discountVal,
-                                    total = total,
-                                    tendered = tendered,
-                                    change = change,
-                                    method = "CASH",
-                                    onSuccess = { tx, items ->
-                                        successDialogTx = tx
-                                        successDialogItems = items
-                                        cart.clear()
-                                        discountInput = ""
-                                        cashTenderedInput = ""
-                                    }
-                                )
-                            }
-                        },
-                        enabled = cart.isNotEmpty(),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Tunai")
-                    }
-
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                storeInfo = storeRepo.getStore()
-                                performCheckout(
-                                    repo = repo,
-                                    cart = cart,
-                                    rawSubtotal = rawSubtotal,
-                                    discount = discountVal,
-                                    total = total,
-                                    tendered = total,
-                                    change = 0L,
-                                    method = "QRIS",
-                                    onSuccess = { tx, items ->
-                                        successDialogTx = tx
-                                        successDialogItems = items
-                                        cart.clear()
-                                        discountInput = ""
-                                        cashTenderedInput = ""
-                                    }
-                                )
-                            }
-                        },
-                        enabled = cart.isNotEmpty(),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("QRIS")
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                storeInfo = storeRepo.getStore()
-                                performCheckout(
-                                    repo = repo,
-                                    cart = cart,
-                                    rawSubtotal = rawSubtotal,
-                                    discount = discountVal,
-                                    total = total,
-                                    tendered = total,
-                                    change = 0L,
-                                    method = "TRANSFER",
-                                    onSuccess = { tx, items ->
-                                        successDialogTx = tx
-                                        successDialogItems = items
-                                        cart.clear()
-                                        discountInput = ""
-                                        cashTenderedInput = ""
-                                    }
-                                )
-                            }
-                        },
-                        enabled = cart.isNotEmpty(),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("Transfer")
-                    }
-
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                storeInfo = storeRepo.getStore()
-                                performCheckout(
-                                    repo = repo,
-                                    cart = cart,
-                                    rawSubtotal = rawSubtotal,
-                                    discount = discountVal,
-                                    total = total,
-                                    tendered = 0L,
-                                    change = 0L,
-                                    method = "BON",
-                                    onSuccess = { tx, items ->
-                                        successDialogTx = tx
-                                        successDialogItems = items
-                                        cart.clear()
-                                        discountInput = ""
-                                        cashTenderedInput = ""
-                                    }
-                                )
-                            }
-                        },
-                        enabled = cart.isNotEmpty(),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text("BON / Hutang")
-                    }
+                Tab(
+                    selected = selectedTab == 1,
+                    onClick = { selectedTab = 1 },
+                    text = { Text("Keranjang (${cart.size})") }
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Box(modifier = Modifier.fillMaxSize()) {
+                when (selectedTab) {
+                    0 -> catalogPanel()
+                    1 -> cartPanel()
                 }
             }
         }
@@ -406,6 +237,199 @@ fun CashierScreen(navController: NavHostController) {
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun CatalogPanel(
+    search: String,
+    onSearch: (String) -> Unit,
+    filtered: List<Product>,
+    onAdd: (Product) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = search,
+            onValueChange = onSearch,
+            label = { Text("Cari produk atau barcode...") },
+            modifier = Modifier.fillMaxWidth(),
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            trailingIcon = {
+                if (search.isNotEmpty()) {
+                    IconButton(onClick = { onSearch("") }) {
+                        Icon(Icons.Default.Close, null)
+                    }
+                }
+            },
+            singleLine = true
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        if (filtered.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("Tidak ada produk", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(130.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                items(filtered, key = { it.id }) { p ->
+                    GlassCard(
+                        modifier = Modifier
+                            .padding(4.dp)
+                            .clickable { onAdd(p) }
+                    ) {
+                        Column(modifier = Modifier.padding(8.dp)) {
+                            Text(
+                                p.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                formatRp(p.sellPrice),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                "Stok: ${p.stock} ${p.unit}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (p.stock <= p.minStock) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CartPanel(
+    cart: SnapshotStateList<CartItem>,
+    onQtyChange: (CartItem, Double) -> Unit,
+    onRemove: (CartItem) -> Unit,
+    discountInput: String,
+    onDiscount: (String) -> Unit,
+    rawSubtotal: Long,
+    discountVal: Long,
+    total: Long,
+    onQuickCash: (Long) -> Unit,
+    onPas: () -> Unit,
+    onCheckout: (String) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Text("Keranjang Belanja (${cart.size})", style = MaterialTheme.typography.titleMedium)
+        Spacer(modifier = Modifier.height(4.dp))
+
+        if (cart.isEmpty()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.ShoppingCart, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Keranjang kosong", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        } else {
+            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                items(cart, key = { it.product.id }) { item ->
+                    CartRow(
+                        item = item,
+                        onQtyChange = { newQty -> onQtyChange(item, newQty) },
+                        onRemove = { onRemove(item) }
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Input Diskon
+        OutlinedTextField(
+            value = discountInput,
+            onValueChange = onDiscount,
+            label = { Text("Diskon (misal: 10% atau 5000)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Subtotal:", style = MaterialTheme.typography.bodyMedium)
+            Text(formatRp(rawSubtotal), style = MaterialTheme.typography.bodyMedium)
+        }
+        if (discountVal > 0) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Diskon:", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                Text("-${formatRp(discountVal)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("TOTAL:", style = MaterialTheme.typography.headlineSmall)
+            Text(
+                formatRp(total),
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // Tombol uang cepat
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            quickCashButtons.forEach { amount ->
+                OutlinedButton(
+                    onClick = { onQuickCash(amount) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("${amount / 1000}k", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            OutlinedButton(
+                onClick = onPas,
+                modifier = Modifier.weight(1.2f)
+            ) {
+                Text("Pas", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Tombol Pembayaran (baris 1)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Button(
+                onClick = { onCheckout("CASH") },
+                enabled = cart.isNotEmpty(),
+                modifier = Modifier.weight(1f)
+            ) { Text("Tunai") }
+
+            Button(
+                onClick = { onCheckout("QRIS") },
+                enabled = cart.isNotEmpty(),
+                modifier = Modifier.weight(1f)
+            ) { Text("QRIS") }
+        }
+
+        // Tombol Pembayaran (baris 2)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Button(
+                onClick = { onCheckout("TRANSFER") },
+                enabled = cart.isNotEmpty(),
+                modifier = Modifier.weight(1f)
+            ) { Text("Transfer") }
+
+            Button(
+                onClick = { onCheckout("BON") },
+                enabled = cart.isNotEmpty(),
+                modifier = Modifier.weight(1f)
+            ) { Text("BON / Hutang") }
+        }
     }
 }
 

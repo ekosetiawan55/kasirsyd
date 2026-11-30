@@ -46,6 +46,8 @@ import com.poskelontong.app.data.local.entity.Store
 import com.poskelontong.app.data.repository.StoreRepository
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.theme.SimpleSegmentedButtons
+import com.poskelontong.app.ui.util.rememberWindowWidth
+import com.poskelontong.app.ui.util.supportsTwoPane
 import kotlinx.coroutines.launch
 
 data class Bank(val name: String = "", val accountNo: String = "", val accountName: String = "")
@@ -254,11 +256,26 @@ fun Step3(
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
-            Row(modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(value = newBankName, onValueChange = onNewBankName, label = { Text("Nama Bank") }, modifier = Modifier.weight(1f))
-                OutlinedTextField(value = newBankNo, onValueChange = onNewBankNo, label = { Text("No Rek") }, modifier = Modifier.weight(1f))
-                OutlinedTextField(value = newBankNameOwner, onValueChange = onNewBankNameOwner, label = { Text("Atas Nama") }, modifier = Modifier.weight(1f))
-                Button(onClick = onAddBank) { Icon(Icons.Default.Add, contentDescription = null) }
+            // Input bank: di layar sempit (HP portrait) field ditumpuk vertikal,
+            // di layar lebar cukup satu baris.
+            val width = rememberWindowWidth()
+            if (width.supportsTwoPane) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(value = newBankName, onValueChange = onNewBankName, label = { Text("Nama Bank") }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = newBankNo, onValueChange = onNewBankNo, label = { Text("No Rek") }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = newBankNameOwner, onValueChange = onNewBankNameOwner, label = { Text("Atas Nama") }, modifier = Modifier.weight(1f))
+                    Button(onClick = onAddBank) { Icon(Icons.Default.Add, contentDescription = null) }
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(value = newBankName, onValueChange = onNewBankName, label = { Text("Nama Bank") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedTextField(value = newBankNo, onValueChange = onNewBankNo, label = { Text("No Rek") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(modifier = Modifier.height(6.dp))
+                    OutlinedTextField(value = newBankNameOwner, onValueChange = onNewBankNameOwner, label = { Text("Atas Nama") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(onClick = onAddBank, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Add, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Tambah Rekening") }
+                }
             }
         }
     }
