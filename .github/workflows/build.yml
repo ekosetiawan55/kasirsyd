@@ -33,14 +33,12 @@ jobs:
       - name: Build release APK
         run: |
           set +e
-          ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/build.log
-          STATUS=${PIPESTATUS[0]}
-          if [ "$STATUS" -ne 0 ]; then
-            echo "### Build error" >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            grep -E "^e: |error:|FAILURE:|What went wrong|Caused by:|Execution failed|Unresolved reference" /tmp/build.log | head -60 >> "$GITHUB_STEP_SUMMARY" || true
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-          fi
+          ./gradlew assembleRelease --no-daemon --stacktrace > /tmp/build.log 2>&1
+          STATUS=$?
+          echo "EXIT_CODE=$STATUS" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          tail -120 /tmp/build.log >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
           exit "$STATUS"
 
       - name: Upload APK artifact
