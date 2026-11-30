@@ -4,4 +4,6 @@
     <external-files-path name="receipts" path="receipts" />
     <external-files-path name="logos" path="logos" />
     <external-files-path name="qris" path="qris" />
+    <external-files-path name="apk" path="apk" />
+    <cache-path name="apk_cache" path="apk" />
 </paths>

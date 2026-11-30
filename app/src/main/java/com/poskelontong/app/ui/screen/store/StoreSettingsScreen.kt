@@ -9,14 +9,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -36,6 +39,9 @@ import androidx.navigation.NavHostController
 import com.poskelontong.app.BuildConfig
 import com.poskelontong.app.data.local.entity.Store
 import com.poskelontong.app.data.repository.StoreRepository
+import com.poskelontong.app.data.repository.UpdateRepository
+import com.poskelontong.app.data.repository.UpdateResult
+import com.poskelontong.app.data.repository.DownloadResult
 import com.poskelontong.app.ui.theme.GlassCard
 import kotlinx.coroutines.launch
 
@@ -48,6 +54,13 @@ fun StoreSettingsScreen(navController: NavHostController) {
     var showEditDialog by remember { mutableStateOf(false) }
     var showPinDialog by remember { mutableStateOf(false) }
     var infoMessage by remember { mutableStateOf("") }
+
+    // State cek update
+    val updateRepo = remember { UpdateRepository(context) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    var updateResult by remember { mutableStateOf<UpdateResult?>(null) }
+    var downloadState by remember { mutableStateOf<DownloadResult?>(null) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         currentStore = storeRepo.getStore()
@@ -123,6 +136,29 @@ fun StoreSettingsScreen(navController: NavHostController) {
         ) {
             Text("Hubungi Admin Support (WhatsApp)")
         }
+
+        Button(
+            onClick = {
+                isCheckingUpdate = true
+                updateResult = null
+                downloadState = null
+                showUpdateDialog = true
+                scope.launch {
+                    updateResult = updateRepo.checkForUpdate()
+                    isCheckingUpdate = false
+                }
+            },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            enabled = !isCheckingUpdate
+        ) {
+            Text(if (isCheckingUpdate) "Mengecek update..." else "Cek Update Aplikasi")
+        }
+        Text(
+            "Versi saat ini: ${BuildConfig.VERSION_NAME}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
 
         if (infoMessage.isNotEmpty()) {
             Spacer(modifier = Modifier.height(8.dp))
@@ -236,6 +272,67 @@ fun StoreSettingsScreen(navController: NavHostController) {
                 OutlinedButton(onClick = { showPinDialog = false }) {
                     Text("Batal")
                 }
+            }
+        )
+    }
+
+    // Dialog Cek Update
+    if (showUpdateDialog) {
+        AlertDialog(
+            onDismissRequest = { if (downloadState !is DownloadResult.Progress) showUpdateDialog = false },
+            title = { Text("Update Aplikasi") },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    when {
+                        isCheckingUpdate -> {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Text("Mengecek rilis terbaru...")
+                            }
+                        }
+                        updateResult is UpdateResult.Error -> {
+                            Text((updateResult as UpdateResult.Error).message, color = MaterialTheme.colorScheme.error)
+                        }
+                        updateResult is UpdateResult.UpToDate -> {
+                            Text("Aplikasi sudah menggunakan versi terbaru (${BuildConfig.VERSION_NAME}).")
+                        }
+                        updateResult is UpdateResult.Available -> {
+                            val rel = (updateResult as UpdateResult.Available).release
+                            Text("Versi terbaru: ${rel.version}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                            Text("Versi Anda: ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Catatan rilis:", style = MaterialTheme.typography.labelMedium)
+                            Text(rel.notes.take(500), style = MaterialTheme.typography.bodySmall)
+                            Spacer(Modifier.height(12.dp))
+                            when (val d = downloadState) {
+                                is DownloadResult.Progress -> {
+                                    LinearProgressIndicator(progress = { d.percent / 100f }, modifier = Modifier.fillMaxWidth())
+                                    Spacer(Modifier.height(4.dp))
+                                    Text("Mengunduh... ${d.percent}%", style = MaterialTheme.typography.bodySmall)
+                                }
+                                is DownloadResult.Error -> Text(d.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                is DownloadResult.Success -> Text("Unduhan selesai. Siap dipasang.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+                                null -> {
+                                    Button(
+                                        onClick = {
+                                            scope.launch {
+                                                updateRepo.downloadApk(rel) { result ->
+                                                    downloadState = result
+                                                    if (result is DownloadResult.Success) updateRepo.installApk(result.file)
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Unduh & Pasang") }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                OutlinedButton(onClick = { showUpdateDialog = false }) { Text("Tutup") }
             }
         )
     }

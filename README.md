@@ -4,7 +4,7 @@ Aplikasi kasir (Point of Sale) Android untuk toko kelontong, dibangun dengan **K
 
 - **Package:** `com.poskelontong.app`
 - **Bahasa / SDK:** Kotlin, `minSdk 24`, `compileSdk`/`targetSdk 34`
-- **Versi:** `1.0.0` (versionCode 1)
+- **Versi:** `1.1.0` (versionCode 3)
 - **Database:** Room `pos_kelontong_db` (versi 3, `fallbackToDestructiveMigration`)
 
 ---
@@ -26,6 +26,15 @@ Aplikasi kasir (Point of Sale) Android untuk toko kelontong, dibangun dengan **K
 | Printer ESC/POS | Selesai | Print struk via Bluetooth SPP, 58mm/80mm, test print |
 | Pengaturan Toko | Selesai | Edit identitas, ubah PIN, kontak admin |
 | CI/CD | Selesai | GitHub Actions build APK release + GitHub Release |
+| Cek & Install Update | Selesai | Cek rilis terbaru via GitHub API, download APK, install |
+
+---
+
+## 1b. Tema & Update (tambahan terbaru)
+
+- **Tema Bakery (terang hangat):** background cream `#FBF6EE`, kartu putih dengan border tipis hangat, aksen oranye terakota `#E07A3F`, teks cokelat espresso. Tema default **terang** sehingga tidak ada lagi tabrakan warna saat mode device berbeda dengan app.
+- Perbaikan bug teks tindih: `GlassCard` sekarang memakai `MaterialTheme.colorScheme.surface`/`onSurface` (sebelumnya hardcode surface gelap + teks putih).
+- **Cek Update:** di Pengaturan Toko → "Cek Update Aplikasi". Memanggil GitHub Release API, membandingkan `tag_name` dengan `BuildConfig.VERSION_NAME`, mengunduh aset `.apk`, lalu memicu installer via FileProvider. Membutuhkan izin `REQUEST_INSTALL_PACKAGES`.
 
 ---
 

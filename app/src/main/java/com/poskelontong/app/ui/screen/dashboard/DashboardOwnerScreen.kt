@@ -101,26 +101,33 @@ fun DashboardOwnerScreen(navController: NavHostController) {
     )
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        // Header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text(text = storeName, style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    text = "Dashboard Owner",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            IconButton(onClick = {
-                navController.navigate(NavRoute.pin) {
-                    popUpTo(NavRoute.dashboard) { inclusive = true }
+        // Header — sapaan hangat ala bakery
+        GlassCard(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Selamat berjualan 👋",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(text = storeName, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        text = "Dashboard Owner",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-            }) {
-                Icon(Icons.Default.Lock, contentDescription = "Kunci Layar")
+                IconButton(onClick = {
+                    navController.navigate(NavRoute.pin) {
+                        popUpTo(NavRoute.dashboard) { inclusive = true }
+                    }
+                }) {
+                    Icon(Icons.Default.Lock, contentDescription = "Kunci Layar", tint = MaterialTheme.colorScheme.primary)
+                }
             }
         }
 
