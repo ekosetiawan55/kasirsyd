@@ -65,3 +65,58 @@ private val BakeryDarkScheme = darkColorScheme(
 
 fun bakeryLightColorScheme(): ColorScheme = BakeryLightScheme
 fun bakeryDarkColorScheme(): ColorScheme = BakeryDarkScheme
+
+// =============================================================
+// Palet "Gradient Glass" — kaca gradien ala iOS 26.
+// Terang: mist putih kebiruan, aksen biru/aqua.
+// Gelap: ink biru tua, aksen biru cerah & mint.
+// =============================================================
+
+val GlassBlue = Color(0xFF0A84FF)
+val GlassBlueDeep = Color(0xFF0062CC)
+val GlassMint = Color(0xFF30C7A5)
+val GlassLavender = Color(0xFF8E7BFF)
+val GlassInk = Color(0xFFE9F1FF)
+
+private val GradientGlassLightScheme = lightColorScheme(
+    primary = GlassBlue,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFDCEBFF),
+    onPrimaryContainer = Color(0xFF002B5C),
+    secondary = GlassMint,
+    onSecondary = Color(0xFF00382E),
+    secondaryContainer = Color(0xFFD6F5EC),
+    onSecondaryContainer = Color(0xFF0B3B2F),
+    background = Color(0xFFF5F9FF),
+    onBackground = Color(0xFF162238),
+    surface = Color(0xE6FFFFFF),
+    onSurface = Color(0xFF162238),
+    surfaceVariant = Color(0xFFE4ECFB),
+    onSurfaceVariant = Color(0xFF52627D),
+    outline = Color(0xFFB9C8E0),
+    error = Color(0xFFD9342B),
+    onError = Color.White,
+)
+
+private val GradientGlassDarkScheme = darkColorScheme(
+    primary = Color(0xFF6EA8FF),
+    onPrimary = Color(0xFF061733),
+    primaryContainer = Color(0xFF163A6B),
+    onPrimaryContainer = Color(0xFFD9E8FF),
+    secondary = Color(0xFF6FE0C1),
+    onSecondary = Color(0xFF053027),
+    secondaryContainer = Color(0xFF114B3E),
+    onSecondaryContainer = Color(0xFFD2F5EA),
+    background = Color(0xFF070B18),
+    onBackground = GlassInk,
+    surface = Color(0x40263347),
+    onSurface = GlassInk,
+    surfaceVariant = Color(0xFF1E2A44),
+    onSurfaceVariant = Color(0xFFBAC8E0),
+    outline = Color(0xFF3B4B68),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF3B0008),
+)
+
+fun gradientGlassLightColorScheme(): ColorScheme = GradientGlassLightScheme
+fun gradientGlassDarkColorScheme(): ColorScheme = GradientGlassDarkScheme

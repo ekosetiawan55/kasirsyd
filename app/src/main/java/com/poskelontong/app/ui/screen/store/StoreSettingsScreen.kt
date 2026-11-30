@@ -31,6 +31,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,10 @@ import com.poskelontong.app.data.repository.UpdateRepository
 import com.poskelontong.app.data.repository.UpdateResult
 import com.poskelontong.app.data.repository.DownloadResult
 import com.poskelontong.app.ui.theme.GlassCard
+import com.poskelontong.app.ui.theme.SimpleSegmentedButtons
+import com.poskelontong.app.ui.theme.ThemeController
+import com.poskelontong.app.ui.theme.ThemeMode
+import com.poskelontong.app.ui.theme.ThemeStyle
 import com.poskelontong.app.ui.util.UppercaseKeyboard
 import com.poskelontong.app.ui.util.NumericKeyboard
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +67,7 @@ import java.io.File
 @Composable
 fun StoreSettingsScreen(navController: NavHostController) {
     val context = LocalContext.current
+    val themeSettings by ThemeController.settings.collectAsState()
     val storeRepo = remember { StoreRepository(context) }
     val scope = rememberCoroutineScope()
     var currentStore by remember { mutableStateOf<Store?>(null) }
@@ -145,6 +151,51 @@ fun StoreSettingsScreen(navController: NavHostController) {
         }
 
         Spacer(modifier = Modifier.height(12.dp))
+
+        // Tampilan / Tema
+        GlassCard(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Tampilan", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Text("Gaya", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(modifier = Modifier.height(4.dp))
+                SimpleSegmentedButtons(
+                    options = listOf(
+                        ThemeStyle.BAKERY.name to "Bakery",
+                        ThemeStyle.GRADIENT_GLASS.name to "Gradient Glass"
+                    ),
+                    selected = themeSettings.style.name,
+                    onSelectedChange = { value ->
+                        runCatching { ThemeStyle.valueOf(value) }
+                            .getOrNull()
+                            ?.let { ThemeController.setStyle(context, it) }
+                    }
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Text("Mode", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(modifier = Modifier.height(4.dp))
+                SimpleSegmentedButtons(
+                    options = listOf(
+                        ThemeMode.LIGHT.name to "Terang",
+                        ThemeMode.DARK.name to "Gelap",
+                        ThemeMode.SYSTEM.name to "Sistem"
+                    ),
+                    selected = themeSettings.mode.name,
+                    onSelectedChange = { value ->
+                        runCatching { ThemeMode.valueOf(value) }
+                            .getOrNull()
+                            ?.let { ThemeController.setMode(context, it) }
+                    }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         // Info Toko Card
         GlassCard(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
