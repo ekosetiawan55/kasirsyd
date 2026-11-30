@@ -168,12 +168,12 @@ object PdfExporter {
         TextUtils.ellipsize(text, paint, maxWidth, TextUtils.TruncateAt.END).toString()
 
     private class Painter {
-        private fun base(size: Float, color: Int, bold: Boolean, align: Paint.Align = Paint.Align.LEFT): TextPaint =
+        private fun base(size: Float, color: Int, bold: Boolean, alignment: Paint.Align = Paint.Align.LEFT): TextPaint =
             TextPaint().apply {
                 isAntiAlias = true
                 textSize = size
                 this.color = color
-                this.align = align
+                setAlign(alignment)
                 typeface = if (bold) Typeface.create(Typeface.DEFAULT, Typeface.BOLD) else Typeface.DEFAULT
             }
         fun normal(size: Float, color: Int = Espresso) = base(size, color, false)
