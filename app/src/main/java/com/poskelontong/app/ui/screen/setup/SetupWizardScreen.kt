@@ -1,12 +1,15 @@
 package com.poskelontong.app.ui.screen.setup
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
@@ -95,7 +98,7 @@ fun SetupWizardScreen(navController: NavHostController) {
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())) {
         Text(text = "Setup Toko", style = MaterialTheme.typography.headlineSmall)
         LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(4.dp), progress = { (step - 1) / 3f })
         Spacer(modifier = Modifier.height(8.dp))
@@ -238,7 +241,7 @@ fun Step3(
             }
             Spacer(modifier = Modifier.height(16.dp))
             Text("Rekening Transfer", style = MaterialTheme.typography.labelLarge)
-            LazyColumn(modifier = Modifier.fillMaxWidth()) {
+            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 120.dp)) {
                 items(banks.size) { i ->
                     val bank = banks[i]
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {

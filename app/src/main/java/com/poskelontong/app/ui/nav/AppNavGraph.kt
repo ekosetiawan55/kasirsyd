@@ -2,7 +2,9 @@ package com.poskelontong.app.ui.nav
 
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
@@ -46,7 +48,13 @@ fun AppNavGraph() {
     val navController = rememberNavController()
     val licenseRepo = AppModule.license(context)
 
-    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+    Scaffold(
+        modifier = Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+            // Saat keyboard muncul, konten ikut naik sehingga field tidak tertutup.
+            .imePadding()
+    ) { innerPadding ->
         NavHost(
             navController = navController,
             startDestination = NavRoute.splash,

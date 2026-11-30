@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -146,7 +148,7 @@ fun CustomersScreen(navController: NavHostController) {
             onDismissRequest = { showAddDialog = false },
             title = { Text("Tambah Pelanggan Baru") },
             text = {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Pelanggan *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(modifier = Modifier.height(6.dp))
                     OutlinedTextField(value = phone, onValueChange = { phone = it }, label = { Text("No WhatsApp (mis. 08123...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -197,7 +199,7 @@ fun CustomersScreen(navController: NavHostController) {
             onDismissRequest = { payingCustomer = null },
             title = { Text("Bayar Bon: ${customer.name}") },
             text = {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     Text("Total Hutang: ${formatRp(customer.debt)}", style = MaterialTheme.typography.bodyMedium)
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(value = payAmount, onValueChange = { payAmount = it }, label = { Text("Jumlah Pembayaran") }, singleLine = true, modifier = Modifier.fillMaxWidth())

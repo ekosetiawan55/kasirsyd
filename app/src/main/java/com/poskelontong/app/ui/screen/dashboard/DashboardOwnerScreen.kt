@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -157,7 +158,7 @@ fun DashboardOwnerScreen(navController: NavHostController) {
 
         // Grid Menu
         LazyVerticalGrid(
-            columns = GridCells.Fixed(4),
+            columns = GridCells.Adaptive(120.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.weight(1f)
@@ -175,7 +176,12 @@ fun DashboardOwnerScreen(navController: NavHostController) {
                     ) {
                         Icon(item.icon, contentDescription = item.title, modifier = Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.height(6.dp))
-                        Text(item.title, style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            item.title,
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -184,7 +190,7 @@ fun DashboardOwnerScreen(navController: NavHostController) {
         Spacer(modifier = Modifier.height(8.dp))
 
         // Transaksi Terbaru
-        GlassCard(modifier = Modifier.fillMaxWidth().height(140.dp)) {
+        GlassCard(modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 180.dp)) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Text("Transaksi Terbaru", style = MaterialTheme.typography.titleSmall)
                 if (transactions.isEmpty()) {

@@ -142,7 +142,7 @@ fun StoreSettingsScreen(navController: NavHostController) {
             onDismissRequest = { showEditDialog = false },
             title = { Text("Edit Identitas Toko") },
             text = {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Toko *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Spacer(modifier = Modifier.height(6.dp))
                     OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Alamat") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -194,7 +194,7 @@ fun StoreSettingsScreen(navController: NavHostController) {
             onDismissRequest = { showPinDialog = false },
             title = { Text("Ubah PIN Keamanan") },
             text = {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     OutlinedTextField(
                         value = pinOwner,
                         onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) pinOwner = it },
