@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Palet TERANG (default): kream hangat + aksen amber, header tetap navy. -->
+    <color name="primary">#FF17233F</color>
+    <color name="primary_light">#FF26355A</color>
+    <color name="accent">#FFB45309</color>
+    <color name="on_accent">#FFFFFFFF</color>
+    <color name="on_accent_translucent">#CCFFFFFF</color>
+
+    <color name="background">#FFF7F5F0</color>
+    <color name="surface">#FFFFFFFF</color>
+    <color name="surface_alt">#FFF1EDE4</color>
+    <color name="grid_line">#FFE3DED2</color>
+
+    <color name="text_primary">#FF1F2937</color>
+    <color name="text_secondary">#FF6B7280</color>
+    <color name="holiday">#FFC0392B</color>
+    <color name="weekend_text">#FF2C6FA8</color>
+    <color name="success">#FF047857</color>
+
+    <color name="white">#FFFFFFFF</color>
+    <color name="white_translucent">#CCFFFFFF</color>
+
+    <!-- Header tetap navy di semua tema: warna teksnya harus selalu terang. -->
+    <color name="header_text">#FFFFFFFF</color>
+    <color name="header_subtext">#CCE5E7F0</color>
+    <color name="header_accent">#FFF5A524</color>
+
+    <!-- Penanda "ada catatan": biru, sengaja beda dari amber (hari ini) & merah (libur). -->
+    <color name="note_dot">#FF2563EB</color>
+    <color name="note_bg">#FFF1F6FF</color>
+    <color name="note_border">#FF93C5FD</color>
+</resources>
