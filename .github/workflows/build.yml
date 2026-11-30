@@ -36,7 +36,7 @@ jobs:
           ./gradlew assembleRelease --no-daemon --stacktrace > /tmp/build.log 2>&1
           STATUS=$?
           if [ "$STATUS" -ne 0 ]; then
-            grep -E "^(e:|.*error:|FAILURE:|What went wrong:|Caused by:|.*Execution failed)" /tmp/build.log | head -8 | while IFS= read -r line; do echo "::error::${line}"; done
+            grep -E "^e: file://" /tmp/build.log | head -30 | while IFS= read -r line; do echo "::error::${line}"; done
             echo "::error::BUILD_EXIT_CODE=$STATUS"
           fi
           exit "$STATUS"
