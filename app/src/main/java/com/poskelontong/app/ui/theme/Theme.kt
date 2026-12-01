@@ -14,6 +14,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -36,25 +38,56 @@ val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
+/** Sudut lebih membulat untuk gaya Gradient Glass. */
+val GradientGlassShapes = Shapes(
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(36.dp),
+)
+
+/** Gaya tema aktif, dipakai komponen bersama (GlassCard, dll). */
+val LocalThemeStyle = compositionLocalOf { ThemeStyle.BAKERY }
+
+/** Status dark aktif (sudah termasuk resolusi mode SYSTEM). */
+val LocalAppDarkTheme = compositionLocalOf { false }
+
 /**
  * Tema utama aplikasi.
- * Default TERANG (gaya bakery). Bisa dipaksa gelap via parameter.
- * Semua warna berasal dari MaterialTheme.colorScheme sehingga teks & permukaan
- * selalu kontras — tidak lagi ada teks tumpang tindih saat mode device berbeda.
+ * Default TERANG dengan gaya Bakery (tema lama tetap dipertahankan).
+ * Parameter [style] memilih Bakery atau Gradient Glass; [darkTheme] sudah
+ * termasuk resolusi mode SYSTEM dari ThemeController.
+ * Semua warna berasal dari MaterialTheme.colorScheme agar teks tetap kontras.
  */
 @Composable
 fun PosKelontongTheme(
     darkTheme: Boolean = false,
+    style: ThemeStyle = ThemeStyle.BAKERY,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) bakeryDarkColorScheme() else bakeryLightColorScheme()
+    val colorScheme = when (style) {
+        ThemeStyle.BAKERY ->
+            if (darkTheme) bakeryDarkColorScheme() else bakeryLightColorScheme()
+        ThemeStyle.GRADIENT_GLASS ->
+            if (darkTheme) gradientGlassDarkColorScheme() else gradientGlassLightColorScheme()
+    }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = AppTypography,
-        shapes = AppShapes,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalThemeStyle provides style,
+        LocalAppDarkTheme provides darkTheme
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = AppTypography,
+            shapes = if (style == ThemeStyle.GRADIENT_GLASS) GradientGlassShapes else AppShapes
+        ) {
+            if (style == ThemeStyle.GRADIENT_GLASS) {
+                GradientGlassBackdrop(content = content)
+            } else {
+                content()
+            }
+        }
+    }
 }
 
 /**
@@ -68,6 +101,10 @@ fun GlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    if (LocalThemeStyle.current == ThemeStyle.GRADIENT_GLASS) {
+        GradientGlassPanel(modifier = modifier, onClick = onClick, content = content)
+        return
+    }
     val cs = MaterialTheme.colorScheme
     val cardColors = CardDefaults.cardColors(
         containerColor = cs.surface,
@@ -101,6 +138,10 @@ fun GlassSurfaceContainer(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    if (LocalThemeStyle.current == ThemeStyle.GRADIENT_GLASS) {
+        GradientGlassPanel(modifier = modifier) { content() }
+        return
+    }
     Surface(
         modifier = modifier,
         color = MaterialTheme.colorScheme.surface,
