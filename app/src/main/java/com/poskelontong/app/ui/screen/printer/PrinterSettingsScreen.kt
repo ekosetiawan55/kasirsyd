@@ -128,6 +128,57 @@ fun PrinterSettingsScreen(navController: NavHostController) {
             Text("Buka Pengaturan Bluetooth (Pairing)")
         }
 
+        Button(
+            onClick = {
+                scope.launch {
+                    if (lastTx.id == 0 || previewItems.isEmpty()) {
+                        statusMessage = "Belum ada transaksi/struk untuk dicetak."
+                        return@launch
+                    }
+                    isPrinting = true
+                    statusMessage = "Mencari printer Bluetooth untuk cetak struk..."
+                    withContext(Dispatchers.IO) {
+                        try {
+                            val bluetoothManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager
+                            val adapter = bluetoothManager?.adapter ?: @Suppress("DEPRECATION") BluetoothAdapter.getDefaultAdapter()
+                            if (adapter == null || !adapter.isEnabled) {
+                                statusMessage = "Bluetooth tidak aktif atau perangkat tidak didukung"
+                                return@withContext
+                            }
+                            val pairedDevices: Set<BluetoothDevice>? = try { adapter.bondedDevices } catch (_: SecurityException) { statusMessage = "Izin Bluetooth belum diberikan"; null }
+                            if (pairedDevices.isNullOrEmpty()) {
+                                statusMessage = "Tidak ditemukan printer Bluetooth yang sudah dipairing. Silakan pair terlebih dahulu."
+                            } else {
+                                val printer = EscPosPrinter(context)
+                                printer.paperWidth = if (paperSize == "80mm") EscPosPrinter.PaperWidth.MM80 else EscPosPrinter.PaperWidth.MM58
+                                var printed = false
+                                val currentStore = store ?: Store()
+                                val data = printer.buildReceipt(currentStore, lastTx, previewItems)
+                                for (device in pairedDevices) {
+                                    val socket = printer.connect(device)
+                                    if (socket != null) {
+                                        printer.printRaw(socket, data)
+                                        try { socket.close() } catch (_: Exception) {}
+                                        printed = true
+                                        statusMessage = "Struk berhasil dicetak ke ${device.name ?: "Printer"}"
+                                        break
+                                    }
+                                }
+                                if (!printed) statusMessage = "Gagal terhubung ke printer. Pastikan printer menyala."
+                            }
+                        } catch (e: Exception) {
+                            statusMessage = "Error cetak struk: ${e.message}"
+                        }
+                    }
+                    isPrinting = false
+                }
+            },
+            enabled = !isPrinting,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+        ) {
+            Text(if (isPrinting) "Sedang Mencetak..." else "Cetak Struk Terakhir")
+        }
+
         OutlinedButton(
             onClick = {
                 scope.launch {
