@@ -73,6 +73,7 @@ import com.poskelontong.app.ui.util.NumericKeyboard
 import com.poskelontong.app.ui.util.DecimalKeyboard
 import com.poskelontong.app.ui.util.RupiahVisualTransformation
 import com.poskelontong.app.ui.util.rememberWindowWidth
+import com.poskelontong.app.ui.util.isCompact
 import com.poskelontong.app.ui.util.supportsTwoPane
 import kotlinx.coroutines.launch
 import kotlin.math.roundToLong
