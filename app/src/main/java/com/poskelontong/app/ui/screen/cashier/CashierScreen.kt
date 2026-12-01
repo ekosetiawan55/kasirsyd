@@ -701,7 +701,7 @@ suspend fun performCheckout(
         savedItems.add(txItem)
 
         // Potong stok produk
-        val updatedStock = (item.product.stock - item.qty.roundToLong()).coerceAtLeast(0)
+        val updatedStock = (item.product.stock - item.qty.roundToLong().toInt()).coerceAtLeast(0)
         repo.updateProduct(item.product.copy(stock = updatedStock))
 
         // Catat mutasi stok keluar
