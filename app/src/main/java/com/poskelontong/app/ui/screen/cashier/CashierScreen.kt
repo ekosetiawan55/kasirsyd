@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -608,14 +609,20 @@ fun CartRow(item: CartItem, onQtyChange: (Double) -> Unit, onRemove: () -> Unit,
             onValueChange = { raw ->
                 val cleaned = raw.filter { it.isDigit() || it == '.' }
                 qtyText = cleaned
-                // Input manual: minimal qty 1, jangan sampai ke 0 (bisa hapus item dari keranjang)
-                cleaned.toDoubleOrNull()?.takeIf { it > 0.0 }?.let { onQtyChange(it) }
+                // Input manual: minimal qty 1, jangan sampai ke 0 (bisa hapus item dari keranjang).
+                // Jangan push nilai sementara (mis. "2." / draft) ke keranjang, karena LaunchedEffect
+                // sync akan men-reset field -> input manual tidak kenaikan / terlihat macet.
+                val parsed = cleaned.toDoubleOrNull()
+                if (!cleaned.endsWith(".") && parsed != null) {
+                    parsed.takeIf { it > 0.0 }?.let { onQtyChange(it) }
+                }
             },
             singleLine = true,
             keyboardOptions = DecimalKeyboard,
             modifier = modifier
                 .bringIntoViewRequester(bringIntoViewRequester)
-                .onFocusEvent { if (it.isFocused) scope.launch { bringIntoViewRequester.bringIntoView() } },
+                .onFocusEvent { if (it.isFocused) scope.launch { bringIntoViewRequester.bringIntoView() } }
+                .focusTarget(),
             textStyle = androidx.compose.ui.text.TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         )
     }
