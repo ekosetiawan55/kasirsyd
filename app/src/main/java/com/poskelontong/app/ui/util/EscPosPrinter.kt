@@ -88,12 +88,15 @@ class EscPosPrinter(private val context: Context) {
         sb.write("Metode: ${tx.paymentMethod}\n")
         sb.write(line('-', cols))
 
-        // Items
+        // Items — nama barang tidak dipotong, dibungkus ke baris berikutnya
         sb.write(CMD_ALIGN_LEFT)
-        items.forEach { it ->
-            sb.write(padRight(it.productName, cols - it.qty.toInt().toString().length - 1))
-            sb.write(" ${it.qty.toInt()}\n")
-            sb.write(formatRp(it.price) + "\n")
+        items.forEach { item ->
+            wrapText(item.productName, cols).forEach { line -> sb.write(line + "\n") }
+            val qtyText = if (item.qty % 1.0 == 0.0) item.qty.toInt().toString()
+                          else String.format(java.util.Locale.US, "%.1f", item.qty)
+            val label = "  $qtyText x ${formatRp(item.price)}"
+            val value = formatRp((item.price * item.qty).toLong())
+            sb.write(padRight(label, cols - value.length) + value + "\n")
         }
         sb.write(line('-', cols))
 
@@ -140,6 +143,24 @@ class EscPosPrinter(private val context: Context) {
 }
 
 private fun line(c: Char, count: Int): String = (1..count.coerceAtLeast(1)).joinToString("") { c.toString() } + "\n"
+private fun wrapText(text: String, cols: Int): List<String> {
+    if (text.length <= cols) return listOf(text)
+    val result = mutableListOf<String>()
+    var current = ""
+    text.split(Regex("\\s+")).filter { it.isNotBlank() }.forEach { word ->
+        when {
+            word.length > cols -> {
+                if (current.isNotBlank()) { result.add(current); current = "" }
+                word.chunked(cols).forEach { result.add(it) }
+            }
+            current.isEmpty() -> current = word
+            current.length + 1 + word.length <= cols -> current += " $word"
+            else -> { result.add(current); current = word }
+        }
+    }
+    if (current.isNotBlank()) result.add(current)
+    return result.ifEmpty { listOf(text.take(cols)) }
+}
 private fun padRight(s: String, len: Int): String {
     val safeLen = len.coerceAtLeast(0)
     return s.take(safeLen).padEnd(safeLen)

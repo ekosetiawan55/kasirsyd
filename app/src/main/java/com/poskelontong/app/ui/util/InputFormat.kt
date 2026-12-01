@@ -22,55 +22,46 @@ val UppercaseKeyboard = KeyboardOptions(capitalization = KeyboardCapitalization.
 /** Keyboard teks dengan kapitalisasi tiap awal kata (nama toko/brand, alamat, footer). */
 val WordsKeyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
 
+private val ID_FORMAT = NumberFormat.getNumberInstance(Locale("in", "ID"))
+
 /**
- * Format angka menjadi "Rp 1.234.567" saat diketik.
- * Menerima input bebas (digit/dot/spasi/"Rp"), mengembalikan digit yang sudah
- * dikelompokkan dengan titik ribuan.
+ * Format angka menjadi "1.000" / "100.000" / "1.000.000".
+ * Awalan "Rp" TIDAK ditaruh di dalam field — sudah ada di labelnya.
  */
 fun formatRupiahInput(raw: String): String {
     val digits = raw.filter { it.isDigit() }.trimStart('0')
     if (digits.isEmpty()) return ""
-    return "Rp " + NumberFormat.getNumberInstance(Locale("in", "ID")).format(digits.toLongOrNull() ?: 0L)
+    return ID_FORMAT.format(digits.toLongOrNull() ?: 0L)
 }
 
-/** Parse balik hasil formatRupiahInput menjadi Long. */
+/** Parse balik hasil format jadi Long. */
 fun parseRupiah(formatted: String): Long =
     formatted.filter { it.isDigit() }.toLongOrNull() ?: 0L
 
-/** Format angka polos (tanpa "Rp ") dengan titik ribuan, untuk field stok/qty. */
-fun formatNumberInput(raw: String): String {
-    val digits = raw.filter { it.isDigit() }.trimStart('0')
-    if (digits.isEmpty()) return ""
-    return NumberFormat.getNumberInstance(Locale("in", "ID")).format(digits.toLongOrNull() ?: 0L)
-}
+/** Format angka polos dengan titik ribuan (stok/qty). */
+fun formatNumberInput(raw: String): String = formatRupiahInput(raw)
 
-fun parseNumber(formatted: String): Long =
-    formatted.filter { it.isDigit() }.toLongOrNull() ?: 0L
+fun parseNumber(formatted: String): Long = parseRupiah(formatted)
 
 /**
- * VisualTransformation untuk field uang: teks asli tetap digit polos,
- * tapi tampilannya jadi "Rp 1.234.567". Cursor tidak lompat saat diketik.
+ * VisualTransformation: teks asli tetap digit polos, tampilan jadi "1.000.000".
+ * OffsetMapping dihitung per digit sehingga cursor tidak lompat / error.
  */
 object RupiahVisualTransformation : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val digits = text.text.filter { it.isDigit() }
-        val formatted = if (digits.isEmpty()) "" else
-            "Rp " + NumberFormat.getNumberInstance(Locale("in", "ID")).format(digits.toLongOrNull() ?: 0L)
+        val formatted = if (digits.isEmpty()) "" else ID_FORMAT.format(digits.toLongOrNull() ?: 0L)
 
-        // Mapping offset: setiap digit asli -> posisi digit tersebut di teks tampilan
-        val prefixLen = if (digits.isEmpty()) 0 else 3 // "Rp "
         val mapping = object : OffsetMapping {
             override fun originalToTransformed(offset: Int): Int {
-                if (digits.isEmpty()) return 0
+                if (offset <= 0 || digits.isEmpty()) return 0
                 val before = digits.take(offset)
-                val grouped = NumberFormat.getNumberInstance(Locale("in", "ID")).format(before.toLongOrNull() ?: 0L)
-                return prefixLen + grouped.length
+                return ID_FORMAT.format(before.toLongOrNull() ?: 0L).length
             }
+
             override fun transformedToOriginal(offset: Int): Int {
                 if (digits.isEmpty()) return 0
-                val raw = (offset - prefixLen).coerceAtLeast(0)
-                val visible = formatted.drop(prefixLen)
-                return visible.take(raw).count { it.isDigit() }.coerceAtMost(digits.length)
+                return formatted.take(offset.coerceAtMost(formatted.length)).count { it.isDigit() }
             }
         }
         return TransformedText(AnnotatedString(formatted), mapping)

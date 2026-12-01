@@ -156,6 +156,7 @@ private suspend fun attemptLogin(
             scope.launch {
                 delay(30000L)
                 setLockedUntil(0L)
+                setAttempts(0)
                 setMessage("")
             }
         } else {

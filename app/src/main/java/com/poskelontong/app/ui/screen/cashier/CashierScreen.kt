@@ -1,7 +1,10 @@
 package com.poskelontong.app.ui.screen.cashier
 
 import android.content.Intent
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +40,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -47,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,8 +73,10 @@ import com.poskelontong.app.ui.util.NumericKeyboard
 import com.poskelontong.app.ui.util.DecimalKeyboard
 import com.poskelontong.app.ui.util.RupiahVisualTransformation
 import com.poskelontong.app.ui.util.rememberWindowWidth
+import com.poskelontong.app.ui.util.isCompact
 import com.poskelontong.app.ui.util.supportsTwoPane
 import kotlinx.coroutines.launch
+import kotlin.math.roundToLong
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -102,6 +109,8 @@ fun CashierScreen(navController: NavHostController) {
     var successDialogTx by remember { mutableStateOf<Transaction?>(null) }
     var successDialogItems by remember { mutableStateOf<List<TransactionItem>>(emptyList()) }
     var storeInfo by remember { mutableStateOf<Store?>(null) }
+    // Konfirmasi checkout BON / Hutang
+    var bonConfirm by remember { mutableStateOf(false) }
 
     val filtered = products.filter {
         search.isEmpty() ||
@@ -176,10 +185,14 @@ fun CashierScreen(navController: NavHostController) {
             discountVal = discountVal,
             total = total,
             cashTenderedInput = cashTenderedInput,
-            onCashTendered = { raw -> cashTenderedInput = raw.filter { it.isDigit() } },
+            onCashTendered = { raw -> cashTenderedInput = raw.filter { it.isDigit() }.trimStart('0') },
             onQuickCash = { cashTenderedInput = it.toString() },
             onPas = { cashTenderedInput = total.toString() },
-            onCheckout = { method -> checkout(method, if (method == "CASH") tendered else total, if (method == "CASH") change else 0L) }
+            onCheckout = { method ->
+                if (method == "BON") bonConfirm = true
+                else checkout(method, if (method == "CASH") tendered else total, if (method == "CASH") change else 0L)
+            },
+            isCompact = windowWidth.isCompact
         )
     }
 
@@ -278,6 +291,30 @@ fun CashierScreen(navController: NavHostController) {
             }
         )
     }
+
+    // Konfirmasi checkout BON / Hutang
+    if (bonConfirm) {
+        AlertDialog(
+            onDismissRequest = { bonConfirm = false },
+            title = { Text("Checkout BON / Hutang?") },
+            text = {
+                Column {
+                    Text("Transaksi ini akan dicatat sebagai BON dan menambah hutang pelanggan.")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Pastikan keranjang dan data sudah sesuai sebelum melanjutkan.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    bonConfirm = false
+                    checkout("BON", total, 0L)
+                }) { Text("Ya, Buat BON") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { bonConfirm = false }) { Text("Batal") }
+            }
+        )
+    }
 }
 
 @Composable
@@ -310,7 +347,8 @@ private fun CatalogPanel(
 
         if (filtered.isEmpty()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text("Tidak ada produk", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val msg = if (search.isNotBlank()) "Produk/barcode \"$search\" tidak ditemukan" else "Tidak ada produk"
+                Text(msg, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyVerticalGrid(
@@ -371,7 +409,8 @@ private fun CartPanel(
     onCashTendered: (String) -> Unit,
     onQuickCash: (Long) -> Unit,
     onPas: () -> Unit,
-    onCheckout: (String) -> Unit
+    onCheckout: (String) -> Unit,
+    isCompact: Boolean = false
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Text("Keranjang Belanja (${cart.size})", style = MaterialTheme.typography.titleMedium)
@@ -391,7 +430,8 @@ private fun CartPanel(
                     CartRow(
                         item = item,
                         onQtyChange = { newQty -> onQtyChange(item, newQty) },
-                        onRemove = { onRemove(item) }
+                        onRemove = { onRemove(item) },
+                        isCompact = isCompact
                     )
                 }
             }
@@ -548,37 +588,80 @@ private fun CartPanel(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun CartRow(item: CartItem, onQtyChange: (Double) -> Unit, onRemove: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(item.product.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(formatRp(item.product.sellPrice), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        IconButton(onClick = { onQtyChange(item.qty - 1.0) }) {
-            Icon(Icons.Default.Close, contentDescription = "Kurang")
-        }
-        var qtyText by remember(item.qty) { mutableStateOf(if (item.qty % 1.0 == 0.0) item.qty.toInt().toString() else String.format(Locale.US, "%.1f", item.qty)) }
+fun CartRow(item: CartItem, onQtyChange: (Double) -> Unit, onRemove: () -> Unit, isCompact: Boolean = false) {
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+
+    var qtyText by remember { mutableStateOf(if (item.qty % 1.0 == 0.0) item.qty.toInt().toString() else String.format(Locale.US, "%.1f", item.qty)) }
+    // Sync qty dari tombol +/-; jangan pakai remember(item.qty) karena setiap
+    // perubahan qty (termasuk dari ketikan manual) akan reset state field -> input hilang/ketutup.
+    LaunchedEffect(item.qty) {
+        val normalized = if (item.qty % 1.0 == 0.0) item.qty.toInt().toString() else String.format(Locale.US, "%.1f", item.qty)
+        if (qtyText != normalized) qtyText = normalized
+    }
+
+    val qtyField: @Composable (Modifier) -> Unit = { modifier ->
         OutlinedTextField(
             value = qtyText,
             onValueChange = { raw ->
                 val cleaned = raw.filter { it.isDigit() || it == '.' }
                 qtyText = cleaned
-                cleaned.toDoubleOrNull()?.let { onQtyChange(it) }
+                // Input manual: minimal qty 1, jangan sampai ke 0 (bisa hapus item dari keranjang)
+                cleaned.toDoubleOrNull()?.takeIf { it > 0.0 }?.let { onQtyChange(it) }
             },
             singleLine = true,
             keyboardOptions = DecimalKeyboard,
-            modifier = Modifier.width(64.dp),
+            modifier = modifier
+                .bringIntoViewRequester(bringIntoViewRequester)
+                .onFocusEvent { if (it.isFocused) scope.launch { bringIntoViewRequester.bringIntoView() } },
             textStyle = androidx.compose.ui.text.TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         )
-        IconButton(onClick = { onQtyChange(item.qty + 1.0) }) {
-            Icon(Icons.Default.Add, contentDescription = "Tambah")
+    }
+
+    if (isCompact) {
+        // Smartphone: 2 baris agar field qty lebar & tidak ketutup/terjepit
+        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(item.product.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(formatRp(item.product.sellPrice), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                IconButton(onClick = onRemove) {
+                    Icon(Icons.Default.Delete, tint = MaterialTheme.colorScheme.error, contentDescription = "Hapus")
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+                IconButton(onClick = { onQtyChange(item.qty - 1.0) }) {
+                    Icon(Icons.Default.Close, contentDescription = "Kurang")
+                }
+                qtyField(Modifier.width(96.dp))
+                IconButton(onClick = { onQtyChange(item.qty + 1.0) }) {
+                    Icon(Icons.Default.Add, contentDescription = "Tambah")
+                }
+            }
         }
-        IconButton(onClick = onRemove) {
-            Icon(Icons.Default.Delete, tint = MaterialTheme.colorScheme.error, contentDescription = "Hapus")
+    } else {
+        // Tablet/lebar: 1 baris
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(item.product.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(formatRp(item.product.sellPrice), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            IconButton(onClick = { onQtyChange(item.qty - 1.0) }) {
+                Icon(Icons.Default.Close, contentDescription = "Kurang")
+            }
+            qtyField(Modifier.width(72.dp))
+            IconButton(onClick = { onQtyChange(item.qty + 1.0) }) {
+                Icon(Icons.Default.Add, contentDescription = "Tambah")
+            }
+            IconButton(onClick = onRemove) {
+                Icon(Icons.Default.Delete, tint = MaterialTheme.colorScheme.error, contentDescription = "Hapus")
+            }
         }
     }
 }
@@ -601,7 +684,9 @@ fun updateCartQty(cart: SnapshotStateList<CartItem>, item: CartItem, newQty: Dou
         if (newQty <= 0.0) {
             cart.removeAt(index)
         } else {
-            cart[index] = cart[index].copy(qty = newQty)
+            // Bugfix: qty manual tidak boleh melebihi stok tersedia
+            val maxQty = item.product.stock.toDouble().coerceAtLeast(1.0)
+            cart[index] = cart[index].copy(qty = newQty.coerceIn(1.0, maxQty))
         }
     }
 }
@@ -660,7 +745,7 @@ suspend fun performCheckout(
         savedItems.add(txItem)
 
         // Potong stok produk
-        val updatedStock = (item.product.stock - item.qty.toInt()).coerceAtLeast(0)
+        val updatedStock = (item.product.stock - item.qty.roundToLong().toInt()).coerceAtLeast(0)
         repo.updateProduct(item.product.copy(stock = updatedStock))
 
         // Catat mutasi stok keluar
