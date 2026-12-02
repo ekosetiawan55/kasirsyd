@@ -69,7 +69,7 @@ class CheckoutViewModel(
     var pendingTransaction by mutableStateOf<CheckoutResult?>(null)
         private set
 
-    fun setPendingTransaction(result: CheckoutResult) {
+    fun stageTransaction(result: CheckoutResult) {
         pendingTransaction = result
     }
 

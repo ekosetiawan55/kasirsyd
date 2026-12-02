@@ -212,7 +212,7 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
                 is PosResult.Success -> {
                     storeInfo = storeRepo.getStore()
                     // Simpan transaksi pending ke ViewModel, jangan clear keranjang dulu.
-                    vm.setPendingTransaction(result.data)
+                    vm.stageTransaction(result.data)
                     success = result.data
                     transferBank = ""
                     transferRef = ""
