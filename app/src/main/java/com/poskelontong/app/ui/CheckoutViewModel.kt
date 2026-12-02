@@ -11,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.poskelontong.app.data.local.entity.Product
+import com.poskelontong.app.data.repository.CheckoutResult
 import com.poskelontong.app.di.AppModule
 import com.poskelontong.app.ui.screen.cashier.CartItem
 import kotlinx.coroutines.launch
@@ -62,6 +63,19 @@ class CheckoutViewModel(
         set(value) { _customer = value; savedStateHandle[KEY_CUSTOMER] = value }
 
     var cashFlowInitialized = mutableStateOf(false)
+
+    // Transaksi yang baru saja dibuat tetapi belum difinalisasi (belum dicetak / diselesaikan).
+    // Disimpan di ViewModel sehingga selamat dari rotasi, perubahan ukuran jendela, dan perpindahan tab.
+    var pendingTransaction by mutableStateOf<CheckoutResult?>(null)
+        private set
+
+    fun setPendingTransaction(result: CheckoutResult) {
+        pendingTransaction = result
+    }
+
+    fun clearPendingTransaction() {
+        pendingTransaction = null
+    }
 
     init {
         restoreCart()
@@ -125,6 +139,7 @@ class CheckoutViewModel(
         selectedCategory = ""
         customerId = null
         persistCart()
+        // Jangan hapus pendingTransaction di sini; ia akan dibersihkan setelah aksi final (cetak/selesai).
     }
 
     companion object {

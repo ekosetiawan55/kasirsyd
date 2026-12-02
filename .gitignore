@@ -8,5 +8,9 @@ captures/
 .keystore
 *.keystore.bkp
 
+# Arsip & database lokal (bukan sumber kode)
+*.zip
+*.db
+
 .DS_Store
 **/.DS_Store

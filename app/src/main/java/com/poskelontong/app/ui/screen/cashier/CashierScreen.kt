@@ -151,6 +151,12 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
     var nonCashConfirm by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { storeInfo = storeRepo.getStore() }
 
+    // Jika ada transaksi pending dari ViewModel (mis. setelah kembali dari layar lain), tampilkan review.
+    val pending by vm.pendingTransaction
+    LaunchedEffect(pending) {
+        if (pending != null && success == null) success = pending
+    }
+
     val categories = remember(products) {
         listOf("Semua") + products.mapNotNull { it.category?.takeIf { c -> c.isNotBlank() } }.distinct().sorted()
     }
@@ -178,6 +184,7 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
     val selectedCustomer: Customer? = customers.firstOrNull { it.id == vm.customerId }
 
     fun doCheckout(chosenMethod: String) {
+        if (pending != null) { errorMessage = "Transaksi ini belum diselesaikan. Selesaikan dulu lewat menu Review."; return }
         if (vm.cart.isEmpty()) { errorMessage = "Keranjang masih kosong."; return }
         if (chosenMethod == "CASH" && tendered < total) {
             errorMessage = "Uang diterima kurang dari total (${formatRp(total)})."; return
@@ -204,8 +211,9 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
             when (result) {
                 is PosResult.Success -> {
                     storeInfo = storeRepo.getStore()
+                    // Simpan transaksi pending ke ViewModel, jangan clear keranjang dulu.
+                    vm.setPendingTransaction(result.data)
                     success = result.data
-                    vm.clear()
                     transferBank = ""
                     transferRef = ""
                 }
@@ -288,6 +296,9 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
             }
             Text("Kasir / Transaksi", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            if (pending != null) {
+                TextButton(onClick = { success = pending }) { Text("Review") }
+            }
             Text(
                 if (role == UserRole.OWNER) "Owner" else "Kasir",
                 style = MaterialTheme.typography.labelMedium,
@@ -324,8 +335,11 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
     success?.let { result ->
         val tx = result.transaction
         AlertDialog(
-            onDismissRequest = { success = null },
-            title = { Text("Transaksi Berhasil") },
+            onDismissRequest = {
+                // Jangan hapus pendingTransaksi saat dialog ditutup; biarkan pengguna kembali ke review.
+                success = null
+            },
+            title = { Text("Review Transaksi") },
             text = {
                 Column {
                     Text("No: ${tx.transactionNo}")
@@ -356,17 +370,26 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
                     }
                 }
             },
-            confirmButton = { Button(onClick = { success = null }) { Text("Transaksi Baru") } },
-            dismissButton = {
-                OutlinedButton(onClick = {
+            confirmButton = {
+                Button(onClick = {
+                    // Finalisasi: simpan id transaksi untuk dicetak, bersihkan keranjang & pending, lalu buka printer.
                     navController.currentBackStackEntry?.savedStateHandle?.set("print_tx_id", tx.id)
-                    navController.navigate("printer")
+                    vm.clear()
+                    vm.clearPendingTransaction()
                     success = null
+                    navController.navigate("printer")
                 }) {
                     Icon(Icons.Default.Print, null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Cetak Struk")
+                    Text("Selesai & Cetak Struk")
                 }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = {
+                    // Kembali: tutup review, data transaksi pending tetap tersimpan di ViewModel.
+                    selectedTab = 1
+                    success = null
+                }) { Text("Kembali ke Keranjang") }
             }
         )
     }
