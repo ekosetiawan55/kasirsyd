@@ -41,8 +41,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
 
       - name: Compile Kotlin (cepat, gagal lebih awal)
+        id: compile
         run: |
-          echo "::error::CI_PROBE_COMPILE_STEP_REACHED"
           set -o pipefail
           ./gradlew compileDebugKotlin --no-daemon --console=plain --stacktrace 2>&1 | tee compile-kotlin.log
           status=${PIPESTATUS[0]}
@@ -57,6 +57,17 @@ jobs:
             echo "::endgroup::"
             exit "$status"
           fi
+
+      - name: Debug - publish compile log on failure
+        if: failure() && steps.compile.outcome == 'failure'
+        run: |
+          git config user.name "CI Debug"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout -B ci-debug
+          cp compile-kotlin.log compile-kotlin-debug.log
+          git add -f compile-kotlin-debug.log
+          git commit -m "ci: compile log for debugging" || true
+          git push -f origin ci-debug
 
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
