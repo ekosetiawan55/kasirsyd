@@ -50,20 +50,24 @@ fun parseNumber(formatted: String): Long = parseRupiah(formatted)
 object RupiahVisualTransformation : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val digits = text.text.filter { it.isDigit() }
-        val formatted = if (digits.isEmpty()) "" else ID_FORMAT.format(digits.toLongOrNull() ?: 0L)
+        val n = digits.length
+        val formatted = if (n == 0) "" else ID_FORMAT.format(digits.toLongOrNull() ?: 0L)
 
+        // Teks asli = digit polos. Pemisah ribuan muncul sebelum digit ke-i bila (n - i) % 3 == 0.
         val mapping = object : OffsetMapping {
             override fun originalToTransformed(offset: Int): Int {
-                if (offset <= 0 || digits.isEmpty()) return 0
-                val before = digits.take(offset)
-                return ID_FORMAT.format(before.toLongOrNull() ?: 0L).length
+                val k = offset.coerceIn(0, n)
+                var seps = 0
+                for (i in 1 until k) if ((n - i) % 3 == 0) seps++
+                return k + seps
             }
 
-            override fun transformedToOriginal(offset: Int): Int {
-                if (digits.isEmpty()) return 0
-                return formatted.take(offset.coerceAtMost(formatted.length)).count { it.isDigit() }
-            }
+            override fun transformedToOriginal(offset: Int): Int =
+                formatted.take(offset.coerceIn(0, formatted.length)).count { it.isDigit() }
         }
         return TransformedText(AnnotatedString(formatted), mapping)
     }
 }
+
+/** Normalisasi input nominal: hanya digit, tanpa nol di depan. Dipakai bersama RupiahVisualTransformation. */
+fun rupiahDigits(raw: String): String = raw.filter { it.isDigit() }.trimStart('0')

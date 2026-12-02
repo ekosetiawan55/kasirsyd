@@ -406,6 +406,9 @@ private fun MetricCard(metric: Metric) {
 
 @Composable
 private fun SalesChartCard(days: List<DayTotal>, label: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val settings = remember { com.poskelontong.app.di.AppModule.settings(context) }
+    var chartStyle by remember { mutableStateOf(settings.chartStyle) }
     GlassCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp).fillMaxWidth()) {
             Text("Grafik Penjualan Harian", style = MaterialTheme.typography.titleMedium)
@@ -413,6 +416,13 @@ private fun SalesChartCard(days: List<DayTotal>, label: String) {
                 "$label • maksimal 14 hari terakhir",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
+            com.poskelontong.app.ui.theme.SimpleSegmentedButtons(
+                options = listOf("BAR" to "Batang", "LINE" to "Garis"),
+                selected = chartStyle,
+                onSelectedChange = { chartStyle = it; settings.chartStyle = it },
+                modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
             if (days.isEmpty() || days.all { it.total == 0L }) {
@@ -424,20 +434,41 @@ private fun SalesChartCard(days: List<DayTotal>, label: String) {
                     )
                 }
             } else {
-                SalesChart(days)
+                SalesChart(days, chartStyle)
             }
         }
     }
 }
 
 @Composable
-private fun SalesChart(days: List<DayTotal>) {
+private fun SalesChart(days: List<DayTotal>, style: String = "BAR") {
     val barColor = MaterialTheme.colorScheme.primary
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val maxValue = days.maxOf { it.total }.coerceAtLeast(1L).toFloat()
 
-    Canvas(modifier = Modifier.fillMaxWidth().height(120.dp)) {
+    if (style == "LINE") {
+        val lineColor = barColor
+        val gridColor = trackColor
+        Canvas(modifier = Modifier.fillMaxWidth().height(120.dp)) {
+            val slot = size.width / days.size
+            val h = size.height
+            val padTop = 8.dp.toPx()
+            val usable = h - padTop - 4.dp.toPx()
+            // garis bantu horizontal
+            for (i in 0..2) {
+                val y = padTop + usable * i / 2f
+                drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+            }
+            val pts = days.mapIndexed { i, d ->
+                Offset(slot * i + slot / 2f, padTop + usable * (1f - d.total.toFloat() / maxValue))
+            }
+            val path = androidx.compose.ui.graphics.Path()
+            pts.forEachIndexed { i, p -> if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y) }
+            drawPath(path, lineColor, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            pts.forEach { p -> drawCircle(lineColor, radius = 4.dp.toPx(), center = p) }
+        }
+    } else Canvas(modifier = Modifier.fillMaxWidth().height(120.dp)) {
         val slot = size.width / days.size
         val barWidth = (slot * 0.55f).coerceAtLeast(4f)
         val trackHeight = size.height

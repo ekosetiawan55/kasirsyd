@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -146,6 +147,9 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
     var success by remember { mutableStateOf<CheckoutResult?>(null) }
     var storeInfo by remember { mutableStateOf<Store?>(null) }
     var showBonConfirm by remember { mutableStateOf(false) }
+    // Metode non-tunai (TRANSFER/QRIS): transaksi baru disimpan setelah kasir menekan "Pembayaran Sukses".
+    var nonCashConfirm by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { storeInfo = storeRepo.getStore() }
 
     val categories = remember(products) {
         listOf("Semua") + products.mapNotNull { it.category?.takeIf { c -> c.isNotBlank() } }.distinct().sorted()
@@ -235,7 +239,7 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
                 discountInput = when {
                     raw.isEmpty() -> ""
                     raw.trim().endsWith("%") -> raw.filter { it.isDigit() || it == '%' }
-                    else -> formatRupiahInput(raw)
+                    else -> raw.filter { it.isDigit() }.trimStart('0')
                 }
             },
             rawSubtotal = rawSubtotal,
@@ -266,7 +270,12 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
             onTransferRef = { transferRef = it },
             change = change,
             onCheckout = { code ->
-                if (code == "BON") showBonConfirm = true else doCheckout(code)
+                when {
+                    vm.cart.isEmpty() -> errorMessage = "Keranjang masih kosong."
+                    code == "BON" -> showBonConfirm = true
+                    code == "TRANSFER" || code == "QRIS" -> { errorMessage = ""; nonCashConfirm = code }
+                    else -> doCheckout(code)
+                }
             },
             isProcessing = isProcessing,
             compact = adaptive.isCompact
@@ -331,7 +340,7 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
                     OutlinedButton(onClick = {
                         val cols = ReceiptUtil.colsFor(settings.paperSize.value)
                         val text = ReceiptUtil.buildReceiptText(storeInfo ?: Store(), tx, result.items, cols)
-                        val file = ReceiptUtil.renderPng(context, text, cols)
+                        val file = ReceiptUtil.renderPng(context, text, cols, storeInfo?.logoPath)
                         val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.fileprovider", file)
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "image/png"
@@ -359,6 +368,40 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
                     Text("Cetak Struk")
                 }
             }
+        )
+    }
+
+    nonCashConfirm?.let { code ->
+        val qrisPath = storeInfo?.qrisImagePath
+        AlertDialog(
+            onDismissRequest = { if (!isProcessing) nonCashConfirm = null },
+            title = { Text(if (code == "QRIS") "Pembayaran QRIS" else "Pembayaran Transfer") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("Total: ${formatRp(total)}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.height(8.dp))
+                    if (code == "QRIS" && !qrisPath.isNullOrBlank() && java.io.File(qrisPath).exists()) {
+                        AsyncImage(
+                            model = java.io.File(qrisPath),
+                            contentDescription = "QRIS",
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Text(
+                        "Pastikan dana sudah masuk, lalu tekan \"Pembayaran Sukses\". Struk baru dibuat setelah itu.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { nonCashConfirm = null; doCheckout(code) },
+                    enabled = !isProcessing
+                ) { Text("Pembayaran Sukses") }
+            },
+            dismissButton = { TextButton(onClick = { nonCashConfirm = null }, enabled = !isProcessing) { Text("Batal") } }
         )
     }
 

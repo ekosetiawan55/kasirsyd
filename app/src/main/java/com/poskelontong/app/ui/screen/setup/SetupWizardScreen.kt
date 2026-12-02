@@ -71,7 +71,7 @@ fun SetupWizardScreen(navController: NavHostController) {
     var storeAddress by remember { mutableStateOf("") }
     var storePhone by remember { mutableStateOf("") }
     var storeFooter by remember { mutableStateOf("") }
-    var logoPicked by remember { mutableStateOf(false) }
+    var logoPath by remember { mutableStateOf<String?>(null) }
 
     // Step 2
     var ownerName by remember { mutableStateOf("") }
@@ -84,7 +84,7 @@ fun SetupWizardScreen(navController: NavHostController) {
     var qrisEnabled by remember { mutableStateOf(true) }
     var transferEnabled by remember { mutableStateOf(true) }
     var qrisOwnerName by remember { mutableStateOf("") }
-    var qrisPicked by remember { mutableStateOf(false) }
+    var qrisPath by remember { mutableStateOf<String?>(null) }
     val banks = remember { mutableStateListOf<Bank>() }
     var newBankName by remember { mutableStateOf("") }
     var newBankNo by remember { mutableStateOf("") }
@@ -112,11 +112,11 @@ fun SetupWizardScreen(navController: NavHostController) {
         Spacer(modifier = Modifier.height(8.dp))
 
         when (step) {
-            1 -> Step1(storeName, { storeName = it }, storeAddress, { storeAddress = it }, storePhone, { storePhone = it }, storeFooter, { storeFooter = it }, logoPicked, { logoPicked = it })
+            1 -> Step1(storeName, { storeName = it }, storeAddress, { storeAddress = it }, storePhone, { storePhone = it }, storeFooter, { storeFooter = it }, logoPath, { logoPath = it })
             2 -> Step2(ownerName, { ownerName = it }, pinOwner, { pinOwner = it }, pinOwnerConfirm, { pinOwnerConfirm = it }, pinCashier, { pinCashier = it })
             3 -> Step3(
                 cashEnabled, { cashEnabled = it }, qrisEnabled, { qrisEnabled = it }, transferEnabled, { transferEnabled = it },
-                qrisOwnerName, { qrisOwnerName = it }, qrisPicked, { qrisPicked = it }, banks,
+                qrisOwnerName, { qrisOwnerName = it }, qrisPath, { qrisPath = it }, banks,
                 newBankName, { newBankName = it }, newBankNo, { newBankNo = it }, newBankNameOwner, { newBankNameOwner = it },
                 { banks.add(Bank(newBankName, newBankNo, newBankNameOwner)); newBankName = ""; newBankNo = ""; newBankNameOwner = "" },
                 { i -> banks.removeAt(i) }
@@ -142,8 +142,8 @@ fun SetupWizardScreen(navController: NavHostController) {
                                     address = storeAddress,
                                     phone = storePhone,
                                     footer = storeFooter,
-                                    logoPath = if (logoPicked) "picked" else null,
-                                    qrisImagePath = if (qrisPicked) "picked" else null,
+                                    logoPath = logoPath,
+                                    qrisImagePath = qrisPath,
                                     ownerName = ownerName,
                                     pinOwner = pinOwner,
                                     pinCashier = if (pinCashier.isNotBlank()) pinCashier else "0000",
@@ -175,7 +175,7 @@ fun Step1(
     address: String, onAddress: (String) -> Unit,
     phone: String, onPhone: (String) -> Unit,
     footer: String, onFooter: (String) -> Unit,
-    logoPicked: Boolean, onLogoPicked: (Boolean) -> Unit
+    logoPath: String?, onLogoPath: (String?) -> Unit
 ) {
     GlassCard(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -189,14 +189,7 @@ fun Step1(
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(value = footer, onValueChange = onFooter, label = { Text("Footer Struk (Enter = baris baru)") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)
             Spacer(modifier = Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(48.dp))
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text("Logo Toko")
-                    Button(onClick = { onLogoPicked(true) }) { Text("Pilih Gambar") }
-                }
-            }
+            ImagePickerRow("Logo Toko", "logo", logoPath, onLogoPath)
         }
     }
 }
@@ -239,7 +232,7 @@ fun Step3(
     qrisEnabled: Boolean, onQrisEnabled: (Boolean) -> Unit,
     transferEnabled: Boolean, onTransferEnabled: (Boolean) -> Unit,
     qrisOwnerName: String, onQrisOwnerName: (String) -> Unit,
-    qrisPicked: Boolean, onQrisPicked: (Boolean) -> Unit,
+    qrisPath: String?, onQrisPath: (String?) -> Unit,
     banks: List<Bank>,
     newBankName: String, onNewBankName: (String) -> Unit,
     newBankNo: String, onNewBankNo: (String) -> Unit,
@@ -258,14 +251,7 @@ fun Step3(
             if (qrisEnabled) {
                 OutlinedTextField(value = qrisOwnerName, onValueChange = onQrisOwnerName, label = { Text("Nama Pemilik QRIS") }, modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(48.dp))
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text("Gambar QRIS")
-                        Button(onClick = { onQrisPicked(true) }) { Text("Pilih Gambar") }
-                    }
-                }
+                ImagePickerRow("Gambar QRIS", "qris", qrisPath, onQrisPath)
             }
             Spacer(modifier = Modifier.height(16.dp))
             Text("Rekening Transfer", style = MaterialTheme.typography.labelLarge)
@@ -333,5 +319,48 @@ fun SwitchRow(checked: Boolean, onCheckedChange: (Boolean) -> Unit, label: Strin
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+/** Baris pemilih gambar (logo / QRIS): thumbnail + tombol pilih dari galeri. Gambar disalin ke penyimpanan app. */
+@Composable
+fun ImagePickerRow(label: String, fileKey: String, path: String?, onPath: (String?) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var failed by remember { mutableStateOf(false) }
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.poskelontong.app.ui.util.ImageStore.saveFromUri(context, uri, fileKey)
+                }
+                failed = saved == null
+                if (saved != null) onPath(saved)
+            }
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (!path.isNullOrBlank()) {
+            coil.compose.AsyncImage(
+                model = java.io.File(path),
+                contentDescription = label,
+                modifier = Modifier.size(64.dp),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit
+            )
+        } else {
+            Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(48.dp))
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column {
+            Text(label)
+            Button(onClick = {
+                launcher.launch(androidx.activity.result.PickVisualMediaRequest(
+                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+                ))
+            }) { Text(if (path.isNullOrBlank()) "Pilih Gambar" else "Ganti Gambar") }
+            if (failed) Text("Gagal membaca gambar", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }

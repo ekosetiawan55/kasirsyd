@@ -59,6 +59,8 @@ import com.poskelontong.app.data.repository.PosRepository
 import com.poskelontong.app.di.AppModule
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.util.NumericKeyboard
+import com.poskelontong.app.ui.util.RupiahVisualTransformation
+import com.poskelontong.app.ui.util.rupiahDigits
 import com.poskelontong.app.ui.util.UppercaseKeyboard
 import com.poskelontong.app.ui.util.formatDate
 import com.poskelontong.app.ui.util.formatRp
@@ -624,10 +626,11 @@ private fun CustomerFormDialog(
                     Spacer(Modifier.height(6.dp))
                     OutlinedTextField(
                         value = initialDebt,
-                        onValueChange = { initialDebt = if (it.isEmpty()) "" else formatRupiahInput(it) },
+                        onValueChange = { initialDebt = if (it.isEmpty()) "" else rupiahDigits(it) },
                         label = { Text("Bon Awal (jika ada)") },
                         singleLine = true,
                         keyboardOptions = NumericKeyboard,
+                visualTransformation = RupiahVisualTransformation,
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
@@ -658,7 +661,7 @@ private fun PayDebtDialog(
     onDismiss: () -> Unit,
     onSubmit: (amount: Long, note: String) -> Unit
 ) {
-    var amountText by remember { mutableStateOf(formatRupiahInput(customer.debt.toString())) }
+    var amountText by remember { mutableStateOf(customer.debt.toString()) }
     var note by remember { mutableStateOf("Pembayaran Bon") }
     val amount = parseRupiah(amountText)
     val valid = amount > 0 && amount <= customer.debt
@@ -674,10 +677,11 @@ private fun PayDebtDialog(
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = amountText,
-                    onValueChange = { amountText = if (it.isEmpty()) "" else formatRupiahInput(it) },
+                    onValueChange = { amountText = if (it.isEmpty()) "" else rupiahDigits(it) },
                     label = { Text("Jumlah Pembayaran *") },
                     singleLine = true,
                     keyboardOptions = NumericKeyboard,
+                visualTransformation = RupiahVisualTransformation,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (amount > customer.debt) {

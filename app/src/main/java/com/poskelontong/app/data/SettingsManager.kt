@@ -40,6 +40,11 @@ class SettingsManager(context: Context) {
         get() = prefs.getString(KEY_QRIS_OWNER, "") ?: ""
         set(value) = prefs.edit { putString(KEY_QRIS_OWNER, value) }
 
+    /** Model grafik laporan yang dipilih owner: "BAR" (batang) atau "LINE" (garis). */
+    var chartStyle: String
+        get() = prefs.getString("chart_style", "BAR") ?: "BAR"
+        set(value) = prefs.edit { putString("chart_style", value) }
+
     var logoPath: String?
         get() = prefs.getString(KEY_LOGO, null)
         set(value) = prefs.edit { putString(KEY_LOGO, value) }

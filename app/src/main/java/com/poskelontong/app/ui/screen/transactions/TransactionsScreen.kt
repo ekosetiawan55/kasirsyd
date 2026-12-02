@@ -166,7 +166,7 @@ fun TransactionsScreen(navController: NavHostController) {
             try {
                 val cols = ReceiptUtil.colsFor(AppModule.settings(context).paperSize.value)
                 val text = ReceiptUtil.buildReceiptText(store ?: Store(), tx, items, cols)
-                val file = withContext(Dispatchers.IO) { ReceiptUtil.renderPng(context, text, cols) }
+                val file = withContext(Dispatchers.IO) { ReceiptUtil.renderPng(context, text, cols, store?.logoPath) }
                 val uri = FileProvider.getUriForFile(
                     context,
                     "${BuildConfig.APPLICATION_ID}.fileprovider",

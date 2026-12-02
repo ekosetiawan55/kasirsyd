@@ -53,6 +53,8 @@ import com.poskelontong.app.di.AppModule
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.theme.SimpleSegmentedButtons
 import com.poskelontong.app.ui.util.NumericKeyboard
+import com.poskelontong.app.ui.util.RupiahVisualTransformation
+import com.poskelontong.app.ui.util.rupiahDigits
 import com.poskelontong.app.ui.util.UppercaseKeyboard
 import com.poskelontong.app.ui.util.formatDate
 import com.poskelontong.app.ui.util.formatRp
@@ -136,7 +138,7 @@ fun ExpensesScreen(navController: NavHostController) {
         }
         editingId = expense.id
         category = expense.category
-        amount = formatRupiahInput(expense.amount.toString())
+        amount = expense.amount.toString()
         note = expense.note ?: ""
         createdAt = expense.createdAt
         errorMessage = ""
@@ -196,7 +198,7 @@ fun ExpensesScreen(navController: NavHostController) {
                 isEditing = editingId != null,
                 isOwner = isOwner,
                 onCategoryChange = { category = it },
-                onAmountChange = { amount = if (it.isEmpty()) "" else formatRupiahInput(it) },
+                onAmountChange = { amount = rupiahDigits(it) },
                 onNoteChange = { note = it.uppercase() },
                 onPickDate = { showDatePicker = true },
                 onToday = { createdAt = System.currentTimeMillis() },
@@ -437,6 +439,7 @@ private fun ExpenseFormCard(
                 label = { Text("Jumlah (Rp) *") },
                 singleLine = true,
                 keyboardOptions = NumericKeyboard,
+                visualTransformation = RupiahVisualTransformation,
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(6.dp))

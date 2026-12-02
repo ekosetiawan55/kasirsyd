@@ -69,6 +69,8 @@ import com.poskelontong.app.di.AppModule
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.util.DecimalKeyboard
 import com.poskelontong.app.ui.util.NumericKeyboard
+import com.poskelontong.app.ui.util.RupiahVisualTransformation
+import com.poskelontong.app.ui.util.rupiahDigits
 import com.poskelontong.app.ui.util.UppercaseKeyboard
 import com.poskelontong.app.ui.util.formatDate
 import com.poskelontong.app.ui.util.formatQty
@@ -132,8 +134,8 @@ fun ProductsScreen(navController: NavHostController) {
         formBarcode = barcodeOverride ?: product?.barcode ?: ""
         formCategory = product?.category ?: ""
         formUnit = product?.unit?.takeIf { it.isNotBlank() } ?: "pcs"
-        formCost = product?.takeIf { it.costPrice > 0 }?.let { formatRupiahInput(it.costPrice.toString()) } ?: ""
-        formSell = product?.takeIf { it.sellPrice > 0 }?.let { formatRupiahInput(it.sellPrice.toString()) } ?: ""
+        formCost = product?.takeIf { it.costPrice > 0 }?.let { it.costPrice.toString() } ?: ""
+        formSell = product?.takeIf { it.sellPrice > 0 }?.let { it.sellPrice.toString() } ?: ""
         formMinStock = product?.minStock?.toString() ?: "0"
         formInitialStock = ""
         formOpen = true
@@ -548,18 +550,20 @@ fun ProductsScreen(navController: NavHostController) {
                         ) {
                             OutlinedTextField(
                                 value = formCost,
-                                onValueChange = { formCost = if (it.isEmpty()) "" else formatRupiahInput(it) },
+                                onValueChange = { formCost = if (it.isEmpty()) "" else rupiahDigits(it) },
                                 label = { Text("Harga Modal") },
                                 singleLine = true,
                                 keyboardOptions = NumericKeyboard,
+                visualTransformation = RupiahVisualTransformation,
                                 modifier = Modifier.weight(1f)
                             )
                             OutlinedTextField(
                                 value = formSell,
-                                onValueChange = { formSell = if (it.isEmpty()) "" else formatRupiahInput(it) },
+                                onValueChange = { formSell = if (it.isEmpty()) "" else rupiahDigits(it) },
                                 label = { Text("Harga Jual *") },
                                 singleLine = true,
                                 keyboardOptions = NumericKeyboard,
+                visualTransformation = RupiahVisualTransformation,
                                 modifier = Modifier.weight(1f)
                             )
                         }

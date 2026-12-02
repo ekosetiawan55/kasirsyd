@@ -63,7 +63,7 @@ object ReceiptUtil {
     }
 
     /** Render teks nota ke file PNG (hitam di atas putih, font monospace). */
-    fun renderPng(context: Context, text: String, cols: Int = 32): File {
+    fun renderPng(context: Context, text: String, cols: Int = 32, logoPath: String? = null): File {
         val fontSize = 22f
         val lineHeight = 30f
         val pad = 28f
@@ -76,12 +76,24 @@ object ReceiptUtil {
         }
         // Lebar gambar diukur dari lebar karakter monospace sebenarnya (akurat untuk 58mm & 80mm).
         val width = (paint.measureText("0") * cols + pad * 2).toInt().coerceAtLeast(340)
-        val height = (lines.size * lineHeight + pad * 2).toInt().coerceAtLeast(220)
+        // Logo toko (opsional) di bagian atas, rata tengah.
+        val logo: Bitmap? = logoPath?.takeIf { it.isNotBlank() }?.let { path ->
+            runCatching {
+                val src = android.graphics.BitmapFactory.decodeFile(path) ?: return@runCatching null
+                val maxW = (width - pad * 2) * 0.5f
+                val maxH = 140f
+                val sc = minOf(maxW / src.width, maxH / src.height, 1f)
+                Bitmap.createScaledBitmap(src, (src.width * sc).toInt().coerceAtLeast(1), (src.height * sc).toInt().coerceAtLeast(1), true)
+            }.getOrNull()
+        }
+        val logoSpace = if (logo != null) logo.height + 16f else 0f
+        val height = (lines.size * lineHeight + pad * 2 + logoSpace).toInt().coerceAtLeast(220)
 
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(Color.WHITE)
-        var y = pad + fontSize
+        if (logo != null) canvas.drawBitmap(logo, (width - logo.width) / 2f, pad, null)
+        var y = pad + logoSpace + fontSize
         for (line in lines) {
             canvas.drawText(line, pad, y, paint)
             y += lineHeight

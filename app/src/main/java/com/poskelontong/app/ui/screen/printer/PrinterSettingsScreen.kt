@@ -280,7 +280,7 @@ fun PrinterSettingsScreen(navController: NavHostController) {
                     Spacer(modifier = Modifier.height(12.dp))
                     OutlinedButton(
                         onClick = {
-                            val file = ReceiptUtil.renderPng(context, receiptText, cols)
+                            val file = ReceiptUtil.renderPng(context, receiptText, cols, currentStore.logoPath)
                             val uri = FileProvider.getUriForFile(
                                 context,
                                 "${BuildConfig.APPLICATION_ID}.fileprovider",

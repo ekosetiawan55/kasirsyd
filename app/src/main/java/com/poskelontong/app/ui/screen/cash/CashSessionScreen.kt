@@ -42,6 +42,8 @@ import com.poskelontong.app.data.repository.PosResult
 import com.poskelontong.app.di.AppModule
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.util.NumericKeyboard
+import com.poskelontong.app.ui.util.RupiahVisualTransformation
+import com.poskelontong.app.ui.util.rupiahDigits
 import com.poskelontong.app.ui.util.formatDate
 import com.poskelontong.app.ui.util.formatRp
 import com.poskelontong.app.ui.util.formatRupiahInput
@@ -178,11 +180,12 @@ fun CashSessionScreen(navController: NavHostController) {
                     OutlinedTextField(
                         value = openingAmount,
                         onValueChange = {
-                            openingAmount = if (it.isEmpty()) "" else formatRupiahInput(it)
+                            openingAmount = if (it.isEmpty()) "" else rupiahDigits(it)
                         },
                         label = { Text("Modal Awal Laci Kasir (Rp)") },
                         singleLine = true,
                         keyboardOptions = NumericKeyboard,
+                visualTransformation = RupiahVisualTransformation,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -245,11 +248,12 @@ fun CashSessionScreen(navController: NavHostController) {
                     OutlinedTextField(
                         value = physicalAmount,
                         onValueChange = {
-                            physicalAmount = if (it.isEmpty()) "" else formatRupiahInput(it)
+                            physicalAmount = if (it.isEmpty()) "" else rupiahDigits(it)
                         },
                         label = { Text("Saldo Fisik di Laci (Rp)") },
                         singleLine = true,
                         keyboardOptions = NumericKeyboard,
+                visualTransformation = RupiahVisualTransformation,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

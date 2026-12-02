@@ -257,6 +257,30 @@ fun StoreSettingsScreen(navController: NavHostController) {
         }
         Spacer(Modifier.height(8.dp))
 
+        // Logo toko & gambar QRIS
+        GlassCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Logo & QRIS", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                com.poskelontong.app.ui.screen.setup.ImagePickerRow("Logo Toko", "logo", currentStore?.logoPath) { path ->
+                    scope.launch {
+                        val updated = (currentStore ?: Store()).copy(logoPath = path)
+                        storeRepo.updateStore(updated); currentStore = updated
+                        infoMessage = "Logo toko disimpan"
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                com.poskelontong.app.ui.screen.setup.ImagePickerRow("Gambar QRIS", "qris", currentStore?.qrisImagePath) { path ->
+                    scope.launch {
+                        val updated = (currentStore ?: Store()).copy(qrisImagePath = path)
+                        storeRepo.updateStore(updated); currentStore = updated
+                        infoMessage = "Gambar QRIS disimpan"
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+
         // Metode pembayaran & akun
         GlassCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
