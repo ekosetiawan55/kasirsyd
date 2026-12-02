@@ -14,10 +14,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
-import com.poskelontong.app.di.AppModule
 import com.poskelontong.app.data.repository.LicenseRepository
 import com.poskelontong.app.ui.nav.NavRoute
-import com.poskelontong.app.data.repository.StoreRepository
+import com.poskelontong.app.di.AppModule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -27,7 +26,7 @@ fun SplashScreen(
     licenseRepo: LicenseRepository = AppModule.license(androidx.compose.ui.platform.LocalContext.current)
 ) {
     var loading by remember { mutableStateOf(true) }
-    val storeRepo = StoreRepository(androidx.compose.ui.platform.LocalContext.current)
+    val storeRepo = AppModule.store(androidx.compose.ui.platform.LocalContext.current)
 
     LaunchedEffect(Unit) {
         try {

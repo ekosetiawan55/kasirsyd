@@ -15,8 +15,8 @@ import com.poskelontong.app.data.local.typeconverters.Converters
         TransactionItem::class, StockMovement::class, CashSession::class,
         Expense::class, DebtPayment::class, License::class
     ],
-    version = 3,
-    exportSchema = false
+    version = 4,
+    exportSchema = true
 )
 abstract class PosDatabase : RoomDatabase() {
     abstract fun storeDao(): StoreDao
@@ -38,8 +38,11 @@ abstract class PosDatabase : RoomDatabase() {
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     PosDatabase::class.java, "pos_kelontong_db"
-                ).fallbackToDestructiveMigration()
-                  .build()
+                )
+                    // TIDAK ada destructive migration: data pengguna harus selamat.
+                    .addMigrations(*Migrations.ALL)
+                    .fallbackToDestructiveMigrationOnDowngrade()
+                    .build()
                 INSTANCE = instance
                 instance
             }

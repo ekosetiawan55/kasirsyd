@@ -94,21 +94,21 @@ class EscPosPrinter(private val context: Context) {
             wrapText(item.productName, cols).forEach { line -> sb.write(line + "\n") }
             val qtyText = if (item.qty % 1.0 == 0.0) item.qty.toInt().toString()
                           else String.format(java.util.Locale.US, "%.1f", item.qty)
-            val label = "  $qtyText x ${formatRp(item.price)}"
-            val value = formatRp((item.price * item.qty).toLong())
+            val label = "  $qtyText x ${formatReceiptRp(item.price)}"
+            val value = formatReceiptRp((item.price * item.qty).toLong())
             sb.write(padRight(label, cols - value.length) + value + "\n")
         }
         sb.write(line('-', cols))
 
-        sb.write(padRight("Subtotal", cols - formatRp(tx.subtotal).length) + formatRp(tx.subtotal) + "\n")
-        if (tx.discount > 0) sb.write(padRight("Diskon", cols - formatRp(tx.discount).length) + "-" + formatRp(tx.discount) + "\n")
+        sb.write(padRight("Subtotal", cols - formatReceiptRp(tx.subtotal).length) + formatReceiptRp(tx.subtotal) + "\n")
+        if (tx.discount > 0) sb.write(padRight("Diskon", cols - formatReceiptRp(tx.discount).length) + "-" + formatReceiptRp(tx.discount) + "\n")
         sb.write(line('=', cols))
         sb.write(CMD_BOLD_ON)
-        sb.write(padRight("TOTAL", cols - formatRp(tx.total).length) + formatRp(tx.total) + "\n")
+        sb.write(padRight("TOTAL", cols - formatReceiptRp(tx.total).length) + formatReceiptRp(tx.total) + "\n")
         sb.write(CMD_BOLD_OFF)
         if (tx.paymentMethod == "CASH") {
-            sb.write(padRight("Tunai", cols - formatRp(tx.cashTendered).length) + formatRp(tx.cashTendered) + "\n")
-            sb.write(padRight("Kembalian", cols - formatRp(tx.change).length) + formatRp(tx.change) + "\n")
+            sb.write(padRight("Tunai", cols - formatReceiptRp(tx.cashTendered).length) + formatReceiptRp(tx.cashTendered) + "\n")
+            sb.write(padRight("Kembalian", cols - formatReceiptRp(tx.change).length) + formatReceiptRp(tx.change) + "\n")
         }
 
         // Footer
@@ -165,7 +165,8 @@ private fun padRight(s: String, len: Int): String {
     val safeLen = len.coerceAtLeast(0)
     return s.take(safeLen).padEnd(safeLen)
 }
-private fun formatRp(v: Long): String = "Rp${v}"
+/** Format ringkas untuk kertas thermal (tanpa spasi agar hemat kolom). */
+private fun formatReceiptRp(v: Long): String = "Rp${v}"
 private fun formatTime(ts: Long): String {
     val d = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
     return d.format(java.util.Date(ts))

@@ -28,8 +28,10 @@ class LicenseRepository(private val context: Context) {
     suspend fun updateLicense(license: License) = withContext(dispatcher) { dao.update(license) }
 
     suspend fun isActivated(): Boolean = withContext(dispatcher) {
-        val l = dao.get()
-        l != null && l.isActive
+        val l = dao.get() ?: return@withContext false
+        // Lisensi kedaluwarsa tidak lagi dianggap aktif (Offline-first: cek lokal).
+        val notExpired = l.expiredAt == null || System.currentTimeMillis() <= l.expiredAt
+        l.isActive && notExpired
     }
 
     suspend fun isExpired(): Boolean = withContext(dispatcher) {
@@ -54,11 +56,14 @@ class LicenseRepository(private val context: Context) {
                 } else if (matched.expiredAt != null && System.currentTimeMillis() > matched.expiredAt) {
                     LicenseResult.Error("Kode kadaluarsa.")
                 } else {
+                    // Binding lisensi ke perangkat saat aktivasi pertama kali
+                    // (server statis tidak dapat menulis status pemakaian).
+                    val boundDevice = matched.boundDeviceId?.takeIf { it.isNotBlank() } ?: deviceId
                     val license = License(
                         id = 1,
                         licenseCode = licenseCode,
                         type = matched.type,
-                        deviceId = deviceId,
+                        deviceId = boundDevice,
                         activatedAt = System.currentTimeMillis(),
                         expiredAt = matched.expiredAt,
                         isActive = true

@@ -3,8 +3,6 @@ package com.poskelontong.app.ui.screen.cashier
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -30,6 +30,12 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,45 +49,47 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusEvent
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
+import coil.compose.AsyncImage
 import com.poskelontong.app.BuildConfig
+import com.poskelontong.app.data.UserRole
+import com.poskelontong.app.data.local.entity.Customer
 import com.poskelontong.app.data.local.entity.Product
-import com.poskelontong.app.data.local.entity.StockMovement
 import com.poskelontong.app.data.local.entity.Store
 import com.poskelontong.app.data.local.entity.Transaction
 import com.poskelontong.app.data.local.entity.TransactionItem
-import com.poskelontong.app.data.repository.PosRepository
-import com.poskelontong.app.data.repository.StoreRepository
+import com.poskelontong.app.data.repository.CheckoutLine
+import com.poskelontong.app.data.repository.CheckoutRequest
+import com.poskelontong.app.data.repository.CheckoutResult
+import com.poskelontong.app.data.repository.PosResult
+import com.poskelontong.app.di.AppModule
+import com.poskelontong.app.ui.CheckoutViewModel
+import com.poskelontong.app.ui.nav.NavRoute
 import com.poskelontong.app.ui.theme.GlassCard
+import com.poskelontong.app.ui.util.DecimalKeyboard
+import com.poskelontong.app.ui.util.NumericKeyboard
 import com.poskelontong.app.ui.util.ReceiptUtil
+import com.poskelontong.app.ui.util.RupiahVisualTransformation
+import com.poskelontong.app.ui.util.formatQty
+import com.poskelontong.app.ui.util.formatRp
 import com.poskelontong.app.ui.util.formatRupiahInput
 import com.poskelontong.app.ui.util.parseRupiah
-import com.poskelontong.app.ui.util.NumericKeyboard
-import com.poskelontong.app.ui.util.DecimalKeyboard
-import com.poskelontong.app.ui.util.RupiahVisualTransformation
-import com.poskelontong.app.ui.util.rememberWindowWidth
-import com.poskelontong.app.ui.util.isCompact
-import com.poskelontong.app.ui.util.supportsTwoPane
+import com.poskelontong.app.ui.util.rememberAdaptiveLayout
 import kotlinx.coroutines.launch
-import kotlin.math.roundToLong
-import java.text.NumberFormat
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 data class CartItem(
     val product: Product,
@@ -90,71 +98,100 @@ data class CartItem(
     val unit: String = "pcs"
 )
 
+private val quickCashButtons = listOf(10000L, 20000L, 50000L, 100000L)
+private val paymentMethods = listOf(
+    "CASH" to "Tunai", "QRIS" to "QRIS", "TRANSFER" to "Transfer", "BON" to "BON / Hutang"
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CashierScreen(navController: NavHostController) {
+fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
     val context = LocalContext.current
-    val repo = remember { PosRepository(context) }
-    val storeRepo = remember { StoreRepository(context) }
+    val repo = remember { AppModule.pos(context) }
+    val settings = remember { AppModule.settings(context) }
+    val session = remember { AppModule.session(context) }
+    val storeRepo = remember { AppModule.store(context) }
     val scope = rememberCoroutineScope()
-    val products by repo.getProducts().collectAsState(initial = emptyList())
-    val windowWidth = rememberWindowWidth()
 
-    var search by remember { mutableStateOf("") }
-    val cart = remember { mutableStateListOf<CartItem>() }
-    var discountInput by remember { mutableStateOf("") }
-    var cashTenderedInput by remember { mutableStateOf("") }
-    // Tab aktif untuk mode HP (compact): 0 = Katalog, 1 = Keranjang
-    var selectedTab by remember { mutableStateOf(0) }
+    val products by repo.getProducts().collectAsStateWithLifecycle(initialValue = emptyList())
+    val customers by repo.getCustomers().collectAsStateWithLifecycle(initialValue = emptyList())
+    val role by session.role.collectAsStateWithLifecycle()
 
-    // Dialog status
-    var successDialogTx by remember { mutableStateOf<Transaction?>(null) }
-    var successDialogItems by remember { mutableStateOf<List<TransactionItem>>(emptyList()) }
+    val adaptive = rememberAdaptiveLayout()
+    var search by vm::search
+    var selectedTab by vm::selectedTab
+    var category by vm::selectedCategory
+
+    var method by remember { mutableStateOf("CASH") }
+    var discountInput by vm::discountInput
+    var tenderedInput by vm::tenderedInput
+    var transferBank by remember { mutableStateOf("") }
+    var transferRef by remember { mutableStateOf("") }
+    var customerExpanded by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf("") }
+    var isProcessing by remember { mutableStateOf(false) }
+
+    var success by remember { mutableStateOf<CheckoutResult?>(null) }
     var storeInfo by remember { mutableStateOf<Store?>(null) }
-    // Konfirmasi checkout BON / Hutang
-    var bonConfirm by remember { mutableStateOf(false) }
+    var showBonConfirm by remember { mutableStateOf(false) }
 
-    val filtered = products.filter {
-        search.isEmpty() ||
-            it.name.contains(search, ignoreCase = true) ||
-            (it.barcode?.contains(search, ignoreCase = true) == true)
+    val categories = remember(products) {
+        listOf("Semua") + products.mapNotNull { it.category?.takeIf { c -> c.isNotBlank() } }.distinct().sorted()
+    }
+    val filtered = products.filter { p ->
+        val matchText = search.isBlank() || p.name.contains(search, true) || (p.barcode?.contains(search, true) == true)
+        val matchCategory = category.isBlank() || category == "Semua" || p.category == category
+        matchText && matchCategory
     }
 
-    val rawSubtotal = cart.sumOf { (it.product.sellPrice * it.qty).toLong() }
+    val rawSubtotal = vm.cart.sumOf { (it.product.sellPrice * it.qty).toLong() }
     val discountVal = remember(discountInput, rawSubtotal) {
         val trimmed = discountInput.trim()
-        if (trimmed.endsWith("%")) {
+        val value = if (trimmed.endsWith("%")) {
             val pct = trimmed.removeSuffix("%").filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
             (rawSubtotal * (pct / 100.0)).toLong()
-        } else {
-            parseRupiah(trimmed)
-        }.coerceIn(0L, rawSubtotal)
+        } else parseRupiah(trimmed)
+        value.coerceIn(0L, rawSubtotal)
     }
-
     val total = (rawSubtotal - discountVal).coerceAtLeast(0L)
-    val tendered = parseRupiah(cashTenderedInput).takeIf { it > 0 } ?: total
+    val tendered = parseRupiah(tenderedInput).takeIf { it > 0 } ?: total
     val change = (tendered - total).coerceAtLeast(0L)
+    val selectedCustomer: Customer? = customers.firstOrNull { it.id == vm.customerId }
 
-    // Aksi checkout (dipakai tombol Tunai/QRIS/Transfer/BON)
-    fun checkout(method: String, tender: Long, chg: Long) {
+    fun doCheckout(chosenMethod: String) {
+        if (vm.cart.isEmpty()) { errorMessage = "Keranjang masih kosong."; return }
+        if (chosenMethod == "CASH" && tendered < total) {
+            errorMessage = "Uang diterima kurang dari total (${formatRp(total)})."; return
+        }
+        if (chosenMethod == "BON" && selectedCustomer == null) {
+            errorMessage = "Pilih pelanggan untuk transaksi BON."; return
+        }
+        errorMessage = ""
+        isProcessing = true
         scope.launch {
-            storeInfo = storeRepo.getStore()
-            performCheckout(
-                repo = repo,
-                cart = cart,
-                rawSubtotal = rawSubtotal,
-                discount = discountVal,
-                total = total,
-                tendered = tender,
-                change = chg,
-                method = method,
-                onSuccess = { tx, items ->
-                    successDialogTx = tx
-                    successDialogItems = items
-                    cart.clear()
-                    discountInput = ""
-                    cashTenderedInput = ""
-                }
+            val result = repo.checkout(
+                CheckoutRequest(
+                    lines = vm.cart.map { CheckoutLine(it.product.id, it.qty, it.discount) },
+                    paymentMethod = chosenMethod,
+                    discount = discountVal,
+                    cashTendered = if (chosenMethod == "CASH") tendered else total,
+                    customerId = if (chosenMethod == "BON") selectedCustomer?.id else null,
+                    transferBank = transferBank.takeIf { it.isNotBlank() },
+                    transferRef = transferRef.takeIf { it.isNotBlank() },
+                    cashierName = session.cashierName.value ?: role?.name
+                )
             )
+            isProcessing = false
+            when (result) {
+                is PosResult.Success -> {
+                    storeInfo = storeRepo.getStore()
+                    success = result.data
+                    vm.clear()
+                    transferBank = ""
+                    transferRef = ""
+                }
+                is PosResult.Error -> errorMessage = result.message
+            }
         }
     }
 
@@ -162,18 +199,22 @@ fun CashierScreen(navController: NavHostController) {
         CatalogPanel(
             search = search,
             onSearch = { search = it },
+            categories = categories,
+            category = category,
+            onCategory = { category = it },
             filtered = filtered,
-            onAdd = { addToCart(cart, it) },
-            cartCount = cart.size,
-            onOpenCart = if (windowWidth.supportsTwoPane) null else { { selectedTab = 1 } }
+            onAdd = { vm.add(it) },
+            cartCount = vm.cart.size,
+            onOpenCart = if (adaptive.twoPane) null else { { selectedTab = 1 } },
+            compact = adaptive.isCompact
         )
     }
 
     val cartPanel: @Composable () -> Unit = {
         CartPanel(
-            cart = cart,
-            onQtyChange = { item, newQty -> updateCartQty(cart, item, newQty) },
-            onRemove = { cart.remove(it) },
+            cart = vm.cart,
+            onQtyChange = { item, qty -> vm.setQty(item.product.id, qty) },
+            onRemove = { vm.remove(it) },
             discountInput = discountInput,
             onDiscount = { raw ->
                 discountInput = when {
@@ -185,65 +226,82 @@ fun CashierScreen(navController: NavHostController) {
             rawSubtotal = rawSubtotal,
             discountVal = discountVal,
             total = total,
-            cashTenderedInput = cashTenderedInput,
-            onCashTendered = { raw -> cashTenderedInput = raw.filter { it.isDigit() }.trimStart('0') },
-            onQuickCash = { cashTenderedInput = it.toString() },
-            onPas = { cashTenderedInput = total.toString() },
-            onCheckout = { method ->
-                if (method == "BON") bonConfirm = true
-                else checkout(method, if (method == "CASH") tendered else total, if (method == "CASH") change else 0L)
+            tenderedInput = tenderedInput,
+            onTendered = { raw -> tenderedInput = raw.filter { it.isDigit() }.trimStart('0') },
+            onQuickCash = { tenderedInput = parseRupiah(tenderedInput).plus(it).toString() },
+            onPas = { tenderedInput = total.toString() },
+            method = method,
+            onMethod = { method = it },
+            enabledMethods = paymentMethods.filter { (code, _) ->
+                when (code) {
+                    "CASH" -> settings.cashEnabled
+                    "QRIS" -> settings.qrisEnabled
+                    "TRANSFER" -> settings.transferEnabled
+                    else -> true
+                }
             },
-            isCompact = windowWidth.isCompact
+            customers = customers,
+            selectedCustomer = selectedCustomer,
+            onCustomer = { vm.customerId = it },
+            customerExpanded = customerExpanded,
+            onCustomerExpanded = { customerExpanded = it },
+            transferBank = transferBank,
+            onTransferBank = { transferBank = it },
+            transferRef = transferRef,
+            onTransferRef = { transferRef = it },
+            change = change,
+            onCheckout = { code ->
+                if (code == "BON") showBonConfirm = true else doCheckout(code)
+            },
+            isProcessing = isProcessing,
+            compact = adaptive.isCompact
         )
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(8.dp)) {
-        // Top navigation bar
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { navController.popBackStack() }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
             }
-            Text("Kasir / Transaksi", style = MaterialTheme.typography.titleLarge)
+            Text("Kasir / Transaksi", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text(
+                if (role == UserRole.OWNER) "Owner" else "Kasir",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            TextButton(onClick = {
+                session.logout()
+                navController.navigate(NavRoute.pin) { popUpTo(NavRoute.dashboard) { inclusive = true } }
+            }) { Text("Kunci") }
         }
 
-        if (windowWidth.supportsTwoPane) {
-            // Tablet / layar lebar: 2 panel berdampingan
+        if (errorMessage.isNotBlank()) {
+            Text(errorMessage, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+        }
+
+        if (adaptive.twoPane) {
             Row(modifier = Modifier.fillMaxSize()) {
-                Column(modifier = Modifier.weight(0.6f).padding(end = 8.dp)) { catalogPanel() }
-                Column(modifier = Modifier.weight(0.4f).padding(start = 8.dp)) { cartPanel() }
+                Column(modifier = Modifier.weight(0.58f).padding(end = 6.dp)) { catalogPanel() }
+                Column(modifier = Modifier.weight(0.42f).padding(start = 6.dp)) { cartPanel() }
             }
         } else {
-            // HP / layar sempit: Tab Katalog | Keranjang
             TabRow(selectedTabIndex = selectedTab) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = { Text("Katalog (${filtered.size})") }
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = { Text("Keranjang (${cart.size})") }
-                )
+                Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Katalog (${filtered.size})") })
+                Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Keranjang (${vm.cart.size})") })
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(Modifier.height(8.dp))
             Box(modifier = Modifier.fillMaxSize()) {
-                when (selectedTab) {
-                    0 -> catalogPanel()
-                    1 -> cartPanel()
-                }
+                if (selectedTab == 0) catalogPanel() else cartPanel()
             }
         }
     }
 
-    // Success Checkout Dialog
-    successDialogTx?.let { tx ->
+    success?.let { result ->
+        val tx = result.transaction
         AlertDialog(
-            onDismissRequest = { successDialogTx = null },
-            title = { Text("Transaksi Berhasil!") },
+            onDismissRequest = { success = null },
+            title = { Text("Transaksi Berhasil") },
             text = {
                 Column {
                     Text("No: ${tx.transactionNo}")
@@ -253,79 +311,65 @@ fun CashierScreen(navController: NavHostController) {
                         Text("Diterima: ${formatRp(tx.cashTendered)}")
                         Text("Kembalian: ${formatRp(tx.change)}")
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
+                    if (tx.paymentMethod == "BON") Text("Pelanggan: ${tx.customerName ?: "-"}")
+                    Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = {
-                        val text = ReceiptUtil.buildReceiptText(
-                            storeInfo ?: com.poskelontong.app.data.local.entity.Store(),
-                            tx,
-                            successDialogItems
-                        )
+                        val text = ReceiptUtil.buildReceiptText(storeInfo ?: Store(), tx, result.items)
                         val file = ReceiptUtil.renderPng(context, text)
                         val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.fileprovider", file)
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "image/png"
                             putExtra(Intent.EXTRA_STREAM, uri)
-                            putExtra(Intent.EXTRA_TEXT, "Nota transaksi ${tx.transactionNo}")
+                            putExtra(Intent.EXTRA_TEXT, "Nota ${tx.transactionNo}")
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
-                        context.startActivity(Intent.createChooser(intent, "Bagikan nota ke WhatsApp"))
+                        context.startActivity(Intent.createChooser(intent, "Bagikan nota"))
                     }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.ShoppingCart, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text("Bagikan Nota (PNG) ke WhatsApp")
+                        Icon(Icons.Default.ShoppingCart, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Bagikan Nota (PNG)")
                     }
                 }
             },
-            confirmButton = {
-                Button(onClick = { successDialogTx = null }) {
-                    Text("Selesai")
-                }
-            },
+            confirmButton = { Button(onClick = { success = null }) { Text("Transaksi Baru") } },
             dismissButton = {
                 OutlinedButton(onClick = {
+                    navController.currentBackStackEntry?.savedStateHandle?.set("print_tx_id", tx.id)
                     navController.navigate("printer")
+                    success = null
                 }) {
-                    Icon(Icons.Default.Print, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Default.Print, null)
+                    Spacer(Modifier.width(6.dp))
                     Text("Cetak Struk")
                 }
             }
         )
     }
 
-    // Konfirmasi checkout BON / Hutang
-    if (bonConfirm) {
+    if (showBonConfirm) {
         AlertDialog(
-            onDismissRequest = { bonConfirm = false },
-            title = { Text("Checkout BON / Hutang?") },
-            text = {
-                Column {
-                    Text("Transaksi ini akan dicatat sebagai BON dan menambah hutang pelanggan.")
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("Pastikan keranjang dan data sudah sesuai sebelum melanjutkan.", style = MaterialTheme.typography.bodySmall)
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    bonConfirm = false
-                    checkout("BON", total, 0L)
-                }) { Text("Ya, Buat BON") }
-            },
-            dismissButton = {
-                OutlinedButton(onClick = { bonConfirm = false }) { Text("Batal") }
-            }
+            onDismissRequest = { showBonConfirm = false },
+            title = { Text("Buat transaksi BON?") },
+            text = { Text("Transaksi akan disimpan dan menambah hutang ${selectedCustomer?.name ?: "pelanggan"} sebesar ${formatRp(total)}.") },
+            confirmButton = { Button(onClick = { showBonConfirm = false; doCheckout("BON") }) { Text("Ya, Buat BON") } },
+            dismissButton = { TextButton(onClick = { showBonConfirm = false }) { Text("Batal") } }
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CatalogPanel(
     search: String,
     onSearch: (String) -> Unit,
+    categories: List<String>,
+    category: String,
+    onCategory: (String) -> Unit,
     filtered: List<Product>,
     onAdd: (Product) -> Unit,
-    cartCount: Int = 0,
-    onOpenCart: (() -> Unit)? = null
+    cartCount: Int,
+    onOpenCart: (() -> Unit)?,
+    compact: Boolean
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -335,47 +379,56 @@ private fun CatalogPanel(
             modifier = Modifier.fillMaxWidth(),
             leadingIcon = { Icon(Icons.Default.Search, null) },
             trailingIcon = {
-                if (search.isNotEmpty()) {
-                    IconButton(onClick = { onSearch("") }) {
-                        Icon(Icons.Default.Close, null)
-                    }
-                }
+                if (search.isNotEmpty()) IconButton(onClick = { onSearch("") }) { Icon(Icons.Default.Close, null) }
             },
             singleLine = true
         )
-
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
+        LazyColumn(modifier = Modifier.height(if (compact) 36.dp else 40.dp)) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    categories.forEach { cat ->
+                        FilterChip(
+                            selected = (category.ifBlank { "Semua" }) == cat,
+                            onClick = { onCategory(cat) },
+                            label = { Text(cat, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
 
         if (filtered.isEmpty()) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                val msg = if (search.isNotBlank()) "Produk/barcode \"$search\" tidak ditemukan" else "Tidak ada produk"
-                Text(msg, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+                Text(
+                    if (search.isNotBlank()) "Produk/barcode \"$search\" tidak ditemukan" else "Belum ada produk",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(130.dp),
+                columns = GridCells.Adaptive(if (compact) 120.dp else 140.dp),
                 modifier = Modifier.weight(1f).fillMaxWidth()
             ) {
                 items(filtered, key = { it.id }) { p ->
                     GlassCard(
-                        modifier = Modifier
-                            .padding(4.dp)
-                            .clickable { onAdd(p) }
+                        modifier = Modifier.padding(4.dp).clickable { onAdd(p) }
                     ) {
                         Column(modifier = Modifier.padding(8.dp)) {
+                            if (p.photoPath != null) {
+                                AsyncImage(
+                                    model = p.photoPath,
+                                    contentDescription = p.name,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxWidth().height(70.dp)
+                                )
+                                Spacer(Modifier.height(4.dp))
+                            }
+                            Text(p.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(formatRp(p.sellPrice), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                             Text(
-                                p.name,
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                formatRp(p.sellPrice),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                "Stok: ${p.stock} ${p.unit}",
+                                "Stok: ${formatQty(p.stock.toDouble())} ${p.unit}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (p.stock <= p.minStock) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -384,11 +437,10 @@ private fun CatalogPanel(
                 }
             }
         }
-
         if (onOpenCart != null && cartCount > 0) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
             Button(onClick = onOpenCart, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.ShoppingCart, contentDescription = null)
+                Icon(Icons.Default.ShoppingCart, null)
                 Spacer(Modifier.width(8.dp))
                 Text("Lihat Keranjang ($cartCount item)")
             }
@@ -396,9 +448,10 @@ private fun CatalogPanel(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CartPanel(
-    cart: SnapshotStateList<CartItem>,
+    cart: List<CartItem>,
     onQtyChange: (CartItem, Double) -> Unit,
     onRemove: (CartItem) -> Unit,
     discountInput: String,
@@ -406,219 +459,172 @@ private fun CartPanel(
     rawSubtotal: Long,
     discountVal: Long,
     total: Long,
-    cashTenderedInput: String,
-    onCashTendered: (String) -> Unit,
+    tenderedInput: String,
+    onTendered: (String) -> Unit,
     onQuickCash: (Long) -> Unit,
     onPas: () -> Unit,
+    method: String,
+    onMethod: (String) -> Unit,
+    enabledMethods: List<Pair<String, String>>,
+    customers: List<Customer>,
+    selectedCustomer: Customer?,
+    onCustomer: (Int?) -> Unit,
+    customerExpanded: Boolean,
+    onCustomerExpanded: (Boolean) -> Unit,
+    transferBank: String,
+    onTransferBank: (String) -> Unit,
+    transferRef: String,
+    onTransferRef: (String) -> Unit,
+    change: Long,
     onCheckout: (String) -> Unit,
-    isCompact: Boolean = false
+    isProcessing: Boolean,
+    compact: Boolean
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        Text("Keranjang Belanja (${cart.size})", style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(4.dp))
-
+        Text("Keranjang (${cart.size})", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(4.dp))
         if (cart.isEmpty()) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.ShoppingCart, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Keranjang kosong", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+            Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+                Text("Keranjang kosong", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 items(cart, key = { it.product.id }) { item ->
-                    CartRow(
-                        item = item,
-                        onQtyChange = { newQty -> onQtyChange(item, newQty) },
-                        onRemove = { onRemove(item) },
-                        isCompact = isCompact
-                    )
+                    CartRow(item, { onQtyChange(item, it) }, { onRemove(item) }, compact)
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Input Diskon
         OutlinedTextField(
-            value = discountInput,
-            onValueChange = onDiscount,
-            label = { Text("Diskon (misal: 10% atau  Rp 5.000)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+            value = discountInput, onValueChange = onDiscount,
+            label = { Text("Diskon (nominal atau 10%)") },
+            singleLine = true, modifier = Modifier.fillMaxWidth()
         )
+        Spacer(Modifier.height(4.dp))
 
-        Spacer(modifier = Modifier.height(4.dp))
-
-        // Pembayaran tunai — kartu agar lebih lega & jelas
-        GlassCard(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                Text("Uang Diterima", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(modifier = Modifier.height(4.dp))
+        if (method == "BON") {
+            ExposedDropdownMenuBox(expanded = customerExpanded, onExpandedChange = onCustomerExpanded) {
                 OutlinedTextField(
-                    value = cashTenderedInput,
-                    onValueChange = onCashTendered,
-                    label = { Text("Nominal (Rp)") },
-                    placeholder = { Text("0") },
-                    singleLine = true,
-                    keyboardOptions = NumericKeyboard,
-                    visualTransformation = RupiahVisualTransformation,
-                    trailingIcon = {
-                        if (cashTenderedInput.isNotEmpty()) {
-                            IconButton(onClick = { onCashTendered("") }) {
-                                Icon(Icons.Default.Close, contentDescription = "Hapus")
+                    value = selectedCustomer?.name ?: "Pilih pelanggan",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Pelanggan BON") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(customerExpanded) },
+                    modifier = Modifier.fillMaxWidth().menuAnchor()
+                )
+                ExposedDropdownMenu(expanded = customerExpanded, onDismissRequest = { onCustomerExpanded(false) }) {
+                    customers.forEach { c ->
+                        DropdownMenuItem(
+                            text = { Text("${c.name} — hutang ${formatRp(c.debt)}") },
+                            onClick = { onCustomer(c.id); onCustomerExpanded(false) }
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+        if (method == "TRANSFER") {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                OutlinedTextField(value = transferBank, onValueChange = onTransferBank, label = { Text("Bank") }, modifier = Modifier.weight(1f), singleLine = true)
+                OutlinedTextField(value = transferRef, onValueChange = onTransferRef, label = { Text("No. Ref") }, modifier = Modifier.weight(1f), singleLine = true)
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+        if (method == "QRIS") {
+            Text("Tampilkan QRIS statis toko kepada pelanggan. Pembayaran diverifikasi manual oleh kasir.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(4.dp))
+        }
+
+        if (method == "CASH") {
+            GlassCard(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                Column(Modifier.padding(10.dp)) {
+                    Text("Uang Diterima", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = tenderedInput, onValueChange = onTendered,
+                        label = { Text("Nominal (Rp)") }, singleLine = true,
+                        keyboardOptions = NumericKeyboard, visualTransformation = RupiahVisualTransformation,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        quickCashButtons.forEach { amount ->
+                            OutlinedButton(onClick = { onQuickCash(amount) }, modifier = Modifier.weight(1f),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp)) {
+                                Text("+${amount / 1000}k", style = MaterialTheme.typography.labelSmall)
                             }
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    quickCashButtons.forEach { amount ->
-                        OutlinedButton(
-                            onClick = { onQuickCash(parseRupiah(cashTenderedInput) + amount) },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)
-                        ) {
-                            Text("+${amount / 1000}k", style = MaterialTheme.typography.labelSmall)
-                        }
+                        OutlinedButton(onClick = onPas, modifier = Modifier.weight(1f),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp)) { Text("Pas") }
                     }
-                    OutlinedButton(
-                        onClick = onPas,
-                        modifier = Modifier.weight(1.2f),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)
-                    ) {
-                        Text("Pas", style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Kembalian", style = MaterialTheme.typography.bodyMedium)
+                        Text(formatRp(change), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Kembalian", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        formatRp((parseRupiah(cashTenderedInput).takeIf { it > 0 } ?: total) - total),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Subtotal:", style = MaterialTheme.typography.bodyMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Subtotal", style = MaterialTheme.typography.bodyMedium)
             Text(formatRp(rawSubtotal), style = MaterialTheme.typography.bodyMedium)
         }
         if (discountVal > 0) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Diskon:", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Diskon", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 Text("-${formatRp(discountVal)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
             }
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("TOTAL:", style = MaterialTheme.typography.headlineSmall)
-            Text(
-                formatRp(total),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("TOTAL", style = MaterialTheme.typography.headlineSmall)
+            Text(formatRp(total), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
         }
+        Spacer(Modifier.height(6.dp))
 
-        Spacer(modifier = Modifier.height(4.dp))
-
-        // Tombol uang cepat
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            quickCashButtons.forEach { amount ->
-                OutlinedButton(
-                    onClick = { onQuickCash(amount) },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("${amount / 1000}k", style = MaterialTheme.typography.labelSmall)
-                }
-            }
-            OutlinedButton(
-                onClick = onPas,
-                modifier = Modifier.weight(1.2f)
-            ) {
-                Text("Pas", style = MaterialTheme.typography.labelSmall)
+        Text("Metode Pembayaran", style = MaterialTheme.typography.labelMedium)
+        Spacer(Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            enabledMethods.forEach { (code, label) ->
+                Button(
+                    onClick = { onMethod(code) },
+                    modifier = Modifier.weight(1f),
+                    colors = if (method == code) ButtonDefaults.buttonColors() else ButtonDefaults.outlinedButtonColors(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp)
+                ) { Text(label, style = MaterialTheme.typography.labelSmall) }
             }
         }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Tombol Pembayaran (baris 1)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Button(
-                onClick = { onCheckout("CASH") },
-                enabled = cart.isNotEmpty(),
-                modifier = Modifier.weight(1f)
-            ) { Text("Tunai") }
-
-            Button(
-                onClick = { onCheckout("QRIS") },
-                enabled = cart.isNotEmpty(),
-                modifier = Modifier.weight(1f)
-            ) { Text("QRIS") }
-        }
-
-        // Tombol Pembayaran (baris 2)
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = { onCheckout(method) },
+            enabled = cart.isNotEmpty() && !isProcessing,
+            modifier = Modifier.fillMaxWidth().height(48.dp)
         ) {
-            Button(
-                onClick = { onCheckout("TRANSFER") },
-                enabled = cart.isNotEmpty(),
-                modifier = Modifier.weight(1f)
-            ) { Text("Transfer") }
-
-            Button(
-                onClick = { onCheckout("BON") },
-                enabled = cart.isNotEmpty(),
-                modifier = Modifier.weight(1f)
-            ) { Text("BON / Hutang") }
+            Text(if (isProcessing) "Memproses..." else "Bayar ${formatRp(total)}")
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun CartRow(item: CartItem, onQtyChange: (Double) -> Unit, onRemove: () -> Unit, isCompact: Boolean = false) {
+fun CartRow(item: CartItem, onQtyChange: (Double) -> Unit, onRemove: () -> Unit, compact: Boolean = false) {
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
-
-    var qtyText by remember { mutableStateOf(if (item.qty % 1.0 == 0.0) item.qty.toInt().toString() else String.format(Locale.US, "%.1f", item.qty)) }
-    // Sync qty dari tombol +/-; jangan pakai remember(item.qty) karena setiap
-    // perubahan qty (termasuk dari ketikan manual) akan reset state field -> input hilang/ketutup.
+    var qtyText by remember { mutableStateOf(formatQty(item.qty)) }
     LaunchedEffect(item.qty) {
-        val normalized = if (item.qty % 1.0 == 0.0) item.qty.toInt().toString() else String.format(Locale.US, "%.1f", item.qty)
+        val normalized = formatQty(item.qty)
         if (qtyText != normalized) qtyText = normalized
     }
-
     val qtyField: @Composable (Modifier) -> Unit = { modifier ->
         OutlinedTextField(
             value = qtyText,
             onValueChange = { raw ->
                 val cleaned = raw.filter { it.isDigit() || it == '.' }
                 qtyText = cleaned
-                // Input manual: minimal qty 1, jangan sampai ke 0 (bisa hapus item dari keranjang).
-                // Jangan push nilai sementara (mis. "2." / draft) ke keranjang, karena LaunchedEffect
-                // sync akan men-reset field -> input manual tidak kenaikan / terlihat macet.
                 val parsed = cleaned.toDoubleOrNull()
-                if (!cleaned.endsWith(".") && parsed != null) {
-                    parsed.takeIf { it > 0.0 }?.let { onQtyChange(it) }
-                }
+                if (!cleaned.endsWith(".") && parsed != null && parsed > 0.0) onQtyChange(parsed)
             },
-            singleLine = true,
-            keyboardOptions = DecimalKeyboard,
+            singleLine = true, keyboardOptions = DecimalKeyboard,
             modifier = modifier
                 .bringIntoViewRequester(bringIntoViewRequester)
                 .onFocusEvent { if (it.isFocused) scope.launch { bringIntoViewRequester.bringIntoView() } }
@@ -626,154 +632,31 @@ fun CartRow(item: CartItem, onQtyChange: (Double) -> Unit, onRemove: () -> Unit,
             textStyle = androidx.compose.ui.text.TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         )
     }
-
-    if (isCompact) {
-        // Smartphone: 2 baris agar field qty lebar & tidak ketutup/terjepit
-        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
+    if (compact) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
                     Text(item.product.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(formatRp(item.product.sellPrice), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(formatRp(item.product.sellPrice), style = MaterialTheme.typography.bodySmall)
                 }
-                IconButton(onClick = onRemove) {
-                    Icon(Icons.Default.Delete, tint = MaterialTheme.colorScheme.error, contentDescription = "Hapus")
-                }
+                IconButton(onClick = onRemove) { Icon(Icons.Default.Delete, tint = MaterialTheme.colorScheme.error, contentDescription = "Hapus") }
             }
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-                IconButton(onClick = { onQtyChange(item.qty - 1.0) }) {
-                    Icon(Icons.Default.Close, contentDescription = "Kurang")
-                }
-                qtyField(Modifier.width(96.dp))
-                IconButton(onClick = { onQtyChange(item.qty + 1.0) }) {
-                    Icon(Icons.Default.Add, contentDescription = "Tambah")
-                }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { onQtyChange(item.qty - 1.0) }) { Icon(Icons.Default.Close, contentDescription = "Kurang") }
+                qtyField(Modifier.width(90.dp))
+                IconButton(onClick = { onQtyChange(item.qty + 1.0) }) { Icon(Icons.Default.Add, contentDescription = "Tambah") }
             }
         }
     } else {
-        // Tablet/lebar: 1 baris
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
                 Text(item.product.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(formatRp(item.product.sellPrice), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(formatRp(item.product.sellPrice), style = MaterialTheme.typography.bodySmall)
             }
-            IconButton(onClick = { onQtyChange(item.qty - 1.0) }) {
-                Icon(Icons.Default.Close, contentDescription = "Kurang")
-            }
+            IconButton(onClick = { onQtyChange(item.qty - 1.0) }) { Icon(Icons.Default.Close, contentDescription = "Kurang") }
             qtyField(Modifier.width(72.dp))
-            IconButton(onClick = { onQtyChange(item.qty + 1.0) }) {
-                Icon(Icons.Default.Add, contentDescription = "Tambah")
-            }
-            IconButton(onClick = onRemove) {
-                Icon(Icons.Default.Delete, tint = MaterialTheme.colorScheme.error, contentDescription = "Hapus")
-            }
+            IconButton(onClick = { onQtyChange(item.qty + 1.0) }) { Icon(Icons.Default.Add, contentDescription = "Tambah") }
+            IconButton(onClick = onRemove) { Icon(Icons.Default.Delete, tint = MaterialTheme.colorScheme.error, contentDescription = "Hapus") }
         }
     }
-}
-
-private val quickCashButtons = listOf(10000L, 20000L, 50000L, 100000L)
-
-fun addToCart(cart: SnapshotStateList<CartItem>, p: Product) {
-    val index = cart.indexOfFirst { it.product.id == p.id }
-    if (index >= 0) {
-        val existing = cart[index]
-        cart[index] = existing.copy(qty = existing.qty + 1.0)
-    } else {
-        cart.add(CartItem(product = p, qty = 1.0, unit = p.unit))
-    }
-}
-
-fun updateCartQty(cart: SnapshotStateList<CartItem>, item: CartItem, newQty: Double) {
-    val index = cart.indexOfFirst { it.product.id == item.product.id }
-    if (index >= 0) {
-        if (newQty <= 0.0) {
-            cart.removeAt(index)
-        } else {
-            // Bugfix: qty manual tidak boleh melebihi stok tersedia
-            val maxQty = item.product.stock.toDouble().coerceAtLeast(1.0)
-            cart[index] = cart[index].copy(qty = newQty.coerceIn(1.0, maxQty))
-        }
-    }
-}
-
-suspend fun performCheckout(
-    repo: PosRepository,
-    cart: List<CartItem>,
-    rawSubtotal: Long,
-    discount: Long,
-    total: Long,
-    tendered: Long,
-    change: Long,
-    method: String,
-    onSuccess: (Transaction, List<TransactionItem>) -> Unit
-) {
-    if (cart.isEmpty()) return
-
-    val timeStamp = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault()).format(Date())
-    val randomSuffix = (100..999).random()
-    val txNo = "TRX-$timeStamp-$randomSuffix"
-
-    val tx = Transaction(
-        id = 0,
-        transactionNo = txNo,
-        type = "SALE",
-        paymentMethod = method,
-        subtotal = rawSubtotal,
-        discount = discount,
-        tax = 0L,
-        total = total,
-        cashTendered = tendered,
-        change = change,
-        status = "COMPLETED",
-        storeId = 1,
-        createdAt = System.currentTimeMillis()
-    )
-
-    val txId = repo.saveTransaction(tx).toInt()
-    val savedItems = mutableListOf<TransactionItem>()
-
-    for (item in cart) {
-        val lineTotal = (item.product.sellPrice * item.qty - item.discount).toLong().coerceAtLeast(0L)
-        val txItem = TransactionItem(
-            id = 0,
-            transactionId = txId,
-            productId = item.product.id,
-            productName = item.product.name,
-            barcode = item.product.barcode,
-            unit = item.unit,
-            qty = item.qty,
-            price = item.product.sellPrice,
-            discount = item.discount,
-            total = lineTotal
-        )
-        repo.saveItem(txItem)
-        savedItems.add(txItem)
-
-        // Potong stok produk
-        val updatedStock = (item.product.stock - item.qty.roundToLong().toInt()).coerceAtLeast(0)
-        repo.updateProduct(item.product.copy(stock = updatedStock))
-
-        // Catat mutasi stok keluar
-        repo.saveStockMovement(
-            StockMovement(
-                id = 0,
-                productId = item.product.id,
-                type = "OUT",
-                qty = item.qty,
-                reason = "Penjualan $txNo",
-                referenceId = txId,
-                storeId = 1,
-                createdAt = System.currentTimeMillis()
-            )
-        )
-    }
-
-    onSuccess(tx.copy(id = txId), savedItems)
-}
-
-fun formatRp(value: Long): String {
-    val formatter = NumberFormat.getNumberInstance(Locale("in", "ID"))
-    return "Rp " + formatter.format(value)
 }

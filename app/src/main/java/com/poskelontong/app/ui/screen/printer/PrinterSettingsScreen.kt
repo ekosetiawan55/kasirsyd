@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -44,11 +45,12 @@ import com.poskelontong.app.data.local.entity.Store
 import com.poskelontong.app.data.local.entity.Transaction
 import com.poskelontong.app.data.local.entity.TransactionItem
 import com.poskelontong.app.data.repository.PosRepository
-import com.poskelontong.app.data.repository.StoreRepository
+import com.poskelontong.app.di.AppModule
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.theme.SimpleSegmentedButtons
 import com.poskelontong.app.ui.util.EscPosPrinter
 import com.poskelontong.app.ui.util.ReceiptUtil
+import com.poskelontong.app.ui.util.formatRp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,11 +59,20 @@ import kotlinx.coroutines.withContext
 fun PrinterSettingsScreen(navController: NavHostController) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val posRepo = remember { PosRepository(context) }
-    val storeRepo = remember { StoreRepository(context) }
-    val transactions by posRepo.getTransactions().collectAsState(initial = emptyList())
+    val posRepo = remember { AppModule.pos(context) }
+    val storeRepo = remember { AppModule.store(context) }
+    val settings = remember { AppModule.settings(context) }
+    val transactions by posRepo.getTransactions().collectAsStateWithLifecycle(initialValue = emptyList())
+    val paperSize by settings.paperSize.collectAsStateWithLifecycle()
 
-    var paperSize by remember { mutableStateOf("58mm") }
+    val requestedTxId = navController.currentBackStackEntry?.savedStateHandle?.get<Int>("print_tx_id")
+    var selectedTxId by remember { mutableStateOf(requestedTxId) }
+    LaunchedEffect(requestedTxId) {
+        if (requestedTxId != null) {
+            selectedTxId = requestedTxId
+            navController.currentBackStackEntry?.savedStateHandle?.remove<Int>("print_tx_id")
+        }
+    }
     var statusMessage by remember { mutableStateOf("") }
     var isPrinting by remember { mutableStateOf(false) }
     var store by remember { mutableStateOf<Store?>(null) }
@@ -71,11 +82,13 @@ fun PrinterSettingsScreen(navController: NavHostController) {
     LaunchedEffect(Unit) { store = storeRepo.getStore() }
 
     val cols = if (paperSize == "80mm") 48 else 32
-    val lastTx: Transaction = transactions.firstOrNull() ?: Transaction()
+    val selectedTx: Transaction = transactions.firstOrNull { it.id == selectedTxId }
+        ?: transactions.firstOrNull() ?: Transaction()
+    val hasTransaction = selectedTx.id != 0
 
-    // Ambil item transaksi terakhir supaya nama barang muncul di nota
-    LaunchedEffect(lastTx.id) {
-        previewItems = if (lastTx.id != 0) posRepo.getItemsByTransaction(lastTx.id) else emptyList()
+    // Ambil item transaksi yang dipilih (atau terakhir) supaya nama barang muncul di nota
+    LaunchedEffect(selectedTx.id) {
+        previewItems = if (hasTransaction) posRepo.getItemsByTransaction(selectedTx.id) else emptyList()
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState())) {
@@ -99,8 +112,15 @@ fun PrinterSettingsScreen(navController: NavHostController) {
                 SimpleSegmentedButtons(
                     options = listOf("58mm" to "58mm (Thermal Standar)", "80mm" to "80mm (Lebar)"),
                     selected = paperSize,
-                    onSelectedChange = { paperSize = it },
+                    onSelectedChange = { settings.setPaperSize(it) },
                     modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    if (selectedTx.id != 0) "Struk dipilih: ${selectedTx.transactionNo} (${formatRp(selectedTx.total)})"
+                    else "Belum ada transaksi — cetak ulang tersedia dari Riwayat Transaksi.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -131,7 +151,7 @@ fun PrinterSettingsScreen(navController: NavHostController) {
         Button(
             onClick = {
                 scope.launch {
-                    if (lastTx.id == 0 || previewItems.isEmpty()) {
+                    if (!hasTransaction || previewItems.isEmpty()) {
                         statusMessage = "Belum ada transaksi/struk untuk dicetak."
                         return@launch
                     }
@@ -153,7 +173,7 @@ fun PrinterSettingsScreen(navController: NavHostController) {
                                 printer.paperWidth = if (paperSize == "80mm") EscPosPrinter.PaperWidth.MM80 else EscPosPrinter.PaperWidth.MM58
                                 var printed = false
                                 val currentStore = store ?: Store()
-                                val data = printer.buildReceipt(currentStore, lastTx, previewItems)
+                                val data = printer.buildReceipt(currentStore, selectedTx, previewItems)
                                 for (device in pairedDevices) {
                                     val socket = printer.connect(device)
                                     if (socket != null) {
@@ -242,7 +262,7 @@ fun PrinterSettingsScreen(navController: NavHostController) {
     // Preview nota sesuai format ESC/POS yang sebenarnya
     if (showPreview) {
         val currentStore = store ?: Store()
-        val receiptText = ReceiptUtil.buildReceiptText(currentStore, lastTx, previewItems, cols)
+        val receiptText = ReceiptUtil.buildReceiptText(currentStore, selectedTx, previewItems, cols)
         AlertDialog(
             onDismissRequest = { showPreview = false },
             title = { Text("Preview Nota (${paperSize})") },
@@ -269,7 +289,7 @@ fun PrinterSettingsScreen(navController: NavHostController) {
                             val intent = Intent(Intent.ACTION_SEND).apply {
                                 type = "image/png"
                                 putExtra(Intent.EXTRA_STREAM, uri)
-                                putExtra(Intent.EXTRA_TEXT, "Nota transaksi ${lastTx.transactionNo}")
+                                putExtra(Intent.EXTRA_TEXT, "Nota transaksi ${selectedTx.transactionNo}")
                                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             }
                             context.startActivity(Intent.createChooser(intent, "Bagikan nota ke WhatsApp"))

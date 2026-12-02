@@ -1,31 +1,59 @@
 package com.poskelontong.app.ui.nav
 
-import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.PointOfSale
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.poskelontong.app.data.UserRole
 import com.poskelontong.app.di.AppModule
+import com.poskelontong.app.ui.CheckoutViewModel
+import com.poskelontong.app.ui.screen.cash.CashSessionScreen
 import com.poskelontong.app.ui.screen.cashier.CashierScreen
 import com.poskelontong.app.ui.screen.customers.CustomersScreen
 import com.poskelontong.app.ui.screen.dashboard.DashboardOwnerScreen
 import com.poskelontong.app.ui.screen.expenses.ExpensesScreen
 import com.poskelontong.app.ui.screen.license.LicenseScreen
 import com.poskelontong.app.ui.screen.pin.PinLockScreen
+import com.poskelontong.app.ui.screen.printer.PrinterSettingsScreen
 import com.poskelontong.app.ui.screen.products.ProductsScreen
 import com.poskelontong.app.ui.screen.reports.ReportsScreen
+import com.poskelontong.app.ui.screen.scanner.BarcodeScannerScreen
 import com.poskelontong.app.ui.screen.setup.SetupWizardScreen
 import com.poskelontong.app.ui.screen.splash.SplashScreen
 import com.poskelontong.app.ui.screen.store.StoreSettingsScreen
-import com.poskelontong.app.ui.screen.printer.PrinterSettingsScreen
-import com.poskelontong.app.ui.screen.cash.CashSessionScreen
-import com.poskelontong.app.ui.screen.scanner.BarcodeScannerScreen
+import com.poskelontong.app.ui.screen.sync.GoogleSyncScreen
+import com.poskelontong.app.ui.screen.transactions.TransactionsScreen
+import com.poskelontong.app.ui.util.rememberAdaptiveLayout
 
 object NavRoute {
     const val splash = "splash"
@@ -36,46 +64,171 @@ object NavRoute {
     const val cashier = "cashier"
     const val products = "products"
     const val customers = "customers"
+    const val transactions = "transactions"
     const val cash = "cash"
     const val expenses = "expenses"
     const val reports = "reports"
     const val printer = "printer"
     const val settings = "settings"
+    const val sync = "sync"
     const val scanner = "scanner"
 }
 
+private data class Destination(val route: String, val label: String, val icon: ImageVector, val ownerOnly: Boolean = false)
+
+private val ownerDestinations = listOf(
+    Destination(NavRoute.dashboard, "Beranda", Icons.Default.Home),
+    Destination(NavRoute.cashier, "Kasir", Icons.Default.PointOfSale),
+    Destination(NavRoute.transactions, "Riwayat", Icons.Default.ReceiptLong),
+    Destination(NavRoute.products, "Produk", Icons.Default.Inventory2, true),
+    Destination(NavRoute.customers, "Pelanggan", Icons.Default.People, true),
+    Destination(NavRoute.reports, "Laporan", Icons.Default.Assessment, true),
+    Destination(NavRoute.settings, "Pengaturan", Icons.Default.Settings, true)
+)
+
+private val cashierDestinations = listOf(
+    Destination(NavRoute.dashboard, "Beranda", Icons.Default.Home),
+    Destination(NavRoute.cashier, "Kasir", Icons.Default.PointOfSale),
+    Destination(NavRoute.transactions, "Riwayat", Icons.Default.ReceiptLong),
+    Destination(NavRoute.cash, "Kas", Icons.Default.AccountBalanceWallet),
+    Destination(NavRoute.printer, "Printer", Icons.Default.Settings)
+)
+
 @Composable
 fun AppNavGraph() {
-    val context = LocalContext.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val navController = rememberNavController()
-    val licenseRepo = AppModule.license(context)
+    val session = remember { AppModule.session(context) }
+    val role by session.role.collectAsStateWithLifecycle()
+    val checkoutVm: CheckoutViewModel = viewModel()
+    val adaptive = rememberAdaptiveLayout()
 
-    Scaffold(
-        modifier = Modifier
-            .fillMaxSize()
-            .systemBarsPadding()
-            // Saat keyboard muncul, konten ikut naik sehingga field tidak tertutup.
-            .imePadding()
-    ) { innerPadding ->
-        NavHost(
-            navController = navController,
-            startDestination = NavRoute.splash,
-            modifier = Modifier.padding(innerPadding)
-        ) {
-            composable(NavRoute.splash) { SplashScreen(navController, licenseRepo) }
-            composable(NavRoute.license) { LicenseScreen(navController, licenseRepo) }
-            composable(NavRoute.setup) { SetupWizardScreen(navController) }
-            composable(NavRoute.pin) { PinLockScreen(navController) }
-            composable(NavRoute.dashboard) { DashboardOwnerScreen(navController) }
-            composable(NavRoute.cashier) { CashierScreen(navController) }
-            composable(NavRoute.products) { ProductsScreen(navController) }
-            composable(NavRoute.customers) { CustomersScreen(navController) }
-            composable(NavRoute.cash) { CashSessionScreen(navController) }
-            composable(NavRoute.expenses) { ExpensesScreen(navController) }
-            composable(NavRoute.reports) { ReportsScreen(navController) }
-            composable(NavRoute.printer) { PrinterSettingsScreen(navController) }
-            composable(NavRoute.settings) { StoreSettingsScreen(navController) }
-            composable(NavRoute.scanner) { BarcodeScannerScreen(navController) }
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+    val destinations = if (role == UserRole.OWNER) ownerDestinations else cashierDestinations
+
+    NavHost(
+        navController = navController,
+        startDestination = NavRoute.splash,
+        modifier = Modifier.fillMaxSize().systemBarsPadding().imePadding()
+    ) {
+        composable(NavRoute.splash) { SplashScreen(navController) }
+        composable(NavRoute.license) { LicenseScreen(navController, AppModule.license(context)) }
+        composable(NavRoute.setup) { SetupWizardScreen(navController) }
+        composable(NavRoute.pin) { PinLockScreen(navController) }
+        composable(NavRoute.scanner) { BarcodeScannerScreen(navController) }
+
+        composable(NavRoute.dashboard) {
+            if (guard(role, false, navController)) Shell(navController, currentRoute, destinations, adaptive.showSideNavigation) {
+                DashboardOwnerScreen(navController)
+            }
+        }
+        composable(NavRoute.cashier) {
+            if (guard(role, false, navController)) Shell(navController, currentRoute, destinations, adaptive.showSideNavigation) {
+                CashierScreen(navController, checkoutVm)
+            }
+        }
+        composable(NavRoute.transactions) {
+            if (guard(role, false, navController)) Shell(navController, currentRoute, destinations, adaptive.showSideNavigation) {
+                TransactionsScreen(navController)
+            }
+        }
+        composable(NavRoute.cash) {
+            if (guard(role, false, navController)) Shell(navController, currentRoute, destinations, adaptive.showSideNavigation) {
+                CashSessionScreen(navController)
+            }
+        }
+        composable(NavRoute.printer) {
+            if (guard(role, false, navController)) Shell(navController, currentRoute, destinations, adaptive.showSideNavigation) {
+                PrinterSettingsScreen(navController)
+            }
+        }
+        composable(NavRoute.products) {
+            if (guard(role, true, navController)) Shell(navController, currentRoute, destinations, adaptive.showSideNavigation) {
+                ProductsScreen(navController)
+            }
+        }
+        composable(NavRoute.customers) {
+            if (guard(role, true, navController)) Shell(navController, currentRoute, destinations, adaptive.showSideNavigation) {
+                CustomersScreen(navController)
+            }
+        }
+        composable(NavRoute.expenses) {
+            if (guard(role, true, navController)) Shell(navController, currentRoute, destinations, adaptive.showSideNavigation) {
+                ExpensesScreen(navController)
+            }
+        }
+        composable(NavRoute.reports) {
+            if (guard(role, true, navController)) Shell(navController, currentRoute, destinations, adaptive.showSideNavigation) {
+                ReportsScreen(navController)
+            }
+        }
+        composable(NavRoute.settings) {
+            if (guard(role, true, navController)) Shell(navController, currentRoute, destinations, adaptive.showSideNavigation) {
+                StoreSettingsScreen(navController)
+            }
+        }
+        composable(NavRoute.sync) {
+            if (guard(role, true, navController)) Shell(navController, currentRoute, destinations, adaptive.showSideNavigation) {
+                GoogleSyncScreen(navController)
+            }
+        }
+    }
+}
+
+/** Proteksi hak akses: role divalidasi di sini, bukan hanya menyembunyikan tombol. */
+@Composable
+private fun guard(role: UserRole?, ownerOnly: Boolean, navController: NavHostController): Boolean {
+    val allowed = role != null && (!ownerOnly || role == UserRole.OWNER)
+    LaunchedEffect(allowed) {
+        if (!allowed) {
+            navController.navigate(NavRoute.pin) {
+                popUpTo(NavRoute.dashboard) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+    return allowed
+}
+
+@Composable
+private fun Shell(
+    navController: NavHostController,
+    currentRoute: String?,
+    destinations: List<Destination>,
+    sideNavigation: Boolean,
+    content: @Composable () -> Unit
+) {
+    if (sideNavigation) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            NavigationRail {
+                destinations.forEach { dest ->
+                    NavigationRailItem(
+                        selected = currentRoute == dest.route,
+                        onClick = { navController.navigate(dest.route) { launchSingleTop = true } },
+                        icon = { Icon(dest.icon, null) },
+                        label = { Text(dest.label) }
+                    )
+                }
+            }
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { content() }
+        }
+    } else {
+        Scaffold(
+            bottomBar = {
+                NavigationBar {
+                    destinations.forEach { dest ->
+                        NavigationBarItem(
+                            selected = currentRoute == dest.route,
+                            onClick = { navController.navigate(dest.route) { launchSingleTop = true } },
+                            icon = { Icon(dest.icon, null) },
+                            label = { Text(dest.label) }
+                        )
+                    }
+                }
+            }
+        ) { padding ->
+            androidx.compose.foundation.layout.Box(Modifier.padding(padding).fillMaxSize()) { content() }
         }
     }
 }

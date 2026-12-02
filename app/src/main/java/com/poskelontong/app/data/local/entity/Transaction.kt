@@ -33,5 +33,10 @@ data class Transaction(
     val cashierName: String? = null,
     val status: String = "COMPLETED",
     val storeId: Int = 1,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    // v4 — audit pembatalan & kaitan sesi kas (migrasi additif, aman untuk data lama)
+    val cancelReason: String? = null,
+    val cancelledAt: Long? = null,
+    val cashSessionId: Int? = null,
+    val customerName: String? = null
 )

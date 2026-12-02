@@ -47,7 +47,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.poskelontong.app.data.local.entity.Store
-import com.poskelontong.app.data.repository.StoreRepository
+import com.poskelontong.app.di.AppModule
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.theme.SimpleSegmentedButtons
 import com.poskelontong.app.ui.util.rememberWindowWidth
@@ -61,7 +61,7 @@ data class Bank(val name: String = "", val accountNo: String = "", val accountNa
 @Composable
 fun SetupWizardScreen(navController: NavHostController) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val storeRepo = StoreRepository(context)
+    val storeRepo = AppModule.store(context)
     val scope = rememberCoroutineScope()
 
     var step by remember { mutableIntStateOf(1) }
@@ -148,7 +148,7 @@ fun SetupWizardScreen(navController: NavHostController) {
                                     createdAt = System.currentTimeMillis()
                                 )
                             )
-                            navController.navigate("pin") { popUpTo("splash") { inclusive = true } }
+                            navController.navigate("pin") { popUpTo("setup") { inclusive = true } }
                         }
                     },
                     enabled = canProceed,

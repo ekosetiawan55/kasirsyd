@@ -12,6 +12,12 @@ interface ExpenseDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(e: Expense): Long
 
+    @Update
+    suspend fun update(e: Expense): Int
+
+    @Delete
+    suspend fun delete(e: Expense)
+
     @Query("DELETE FROM expenses")
     suspend fun deleteAll()
 }

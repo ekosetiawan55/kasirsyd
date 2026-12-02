@@ -3,6 +3,7 @@ package com.poskelontong.app.ui.screen.dashboard
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -25,11 +28,12 @@ import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Inventory
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MoneyOff
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +41,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,275 +52,325 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.poskelontong.app.BuildConfig
+import com.poskelontong.app.data.UserRole
+import com.poskelontong.app.data.local.entity.CashSession
+import com.poskelontong.app.data.local.entity.Customer
+import com.poskelontong.app.data.local.entity.Product
 import com.poskelontong.app.data.local.entity.Store
+import com.poskelontong.app.data.local.entity.Transaction
 import com.poskelontong.app.data.repository.PosRepository
-import com.poskelontong.app.data.repository.StoreRepository
+import com.poskelontong.app.data.repository.TopProduct
+import com.poskelontong.app.di.AppModule
 import com.poskelontong.app.ui.nav.NavRoute
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.util.PdfExporter
+import com.poskelontong.app.ui.util.formatDate
+import com.poskelontong.app.ui.util.formatRp
+import com.poskelontong.app.ui.util.formatQty
+import com.poskelontong.app.ui.util.rememberAdaptiveLayout
 import kotlinx.coroutines.launch
-import java.text.NumberFormat
-import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
 private data class NavItem(val title: String, val icon: ImageVector, val route: String)
-private data class CashFlow(
-    val id: Long,
-    val title: String,
-    val subtitle: String,
-    val amount: Long,
-    val isIncome: Boolean
+private data class CashFlow(val id: Long, val title: String, val subtitle: String, val amount: Long, val isIncome: Boolean)
+private data class DashboardStats(
+    val count: Int = 0,
+    val average: Long = 0,
+    val revenue: Long = 0,
+    val expenses: Long = 0,
+    val grossProfit: Long = 0,
+    val netProfit: Long = 0,
+    val topProducts: List<TopProduct> = emptyList()
 )
 
 @Composable
 fun DashboardOwnerScreen(navController: NavHostController) {
     val context = LocalContext.current
-    val posRepo = remember { PosRepository(context) }
-    val storeRepo = remember { StoreRepository(context) }
+    val repo = remember { AppModule.pos(context) }
+    val storeRepo = remember { AppModule.store(context) }
+    val session = remember { AppModule.session(context) }
     val scope = rememberCoroutineScope()
+    val adaptive = rememberAdaptiveLayout()
+    val role by session.role.collectAsStateWithLifecycle()
+    val isOwner = role == UserRole.OWNER
 
     var store by remember { mutableStateOf<Store?>(null) }
-    val transactions by posRepo.getTransactions().collectAsState(initial = emptyList())
-    val expenses by posRepo.getExpenses().collectAsState(initial = emptyList())
-
-    LaunchedEffect(Unit) {
-        store = storeRepo.getStore()
-    }
+    var stats by remember { mutableStateOf(DashboardStats()) }
+    val transactions by repo.getTransactions().collectAsStateWithLifecycle(initialValue = emptyList())
+    val expenses by repo.getExpenses().collectAsStateWithLifecycle(initialValue = emptyList())
+    val products by repo.getProducts().collectAsStateWithLifecycle(initialValue = emptyList())
+    val customers by repo.getCustomers().collectAsStateWithLifecycle(initialValue = emptyList())
+    val sessions by repo.getCashSessions().collectAsStateWithLifecycle(initialValue = emptyList())
 
     val startOfDay = remember {
         Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }.timeInMillis
     }
+
+    LaunchedEffect(Unit) { store = storeRepo.getStore() }
 
     val todayTransactions = transactions.filter { it.createdAt >= startOfDay && it.status == "COMPLETED" }
     val totalToday = todayTransactions.sumOf { it.total }
     val todayExpenses = expenses.filter { it.createdAt >= startOfDay }
     val totalExpense = todayExpenses.sumOf { it.amount }
-    val netToday = totalToday - totalExpense
+    val openSession: CashSession? = sessions.firstOrNull { it.status == "OPEN" }
+    val lowStock = products.filter { it.stock <= it.minStock }
+    val totalDebt = customers.sumOf { it.debt }
 
-    // Arus kas: gabungan transaksi (masuk) & pengeluaran (keluar), terbaru dulu
+    LaunchedEffect(transactions, expenses) {
+        val cost = repo.totalCostRange(startOfDay, System.currentTimeMillis())
+        val revenue = repo.totalRange(startOfDay, System.currentTimeMillis())
+        val gross = (revenue - cost).coerceAtLeast(0)
+        stats = DashboardStats(
+            count = todayTransactions.size,
+            average = if (todayTransactions.isNotEmpty()) totalToday / todayTransactions.size else 0,
+            revenue = repo.totalRange(0L, System.currentTimeMillis()),
+            expenses = expenses.sumOf { it.amount },
+            grossProfit = gross,
+            netProfit = gross - totalExpense,
+            topProducts = repo.topProducts(startOfDay)
+        )
+    }
+
     val cashFlows = remember(todayTransactions, todayExpenses) {
         (todayTransactions.map { tx ->
-            CashFlow(
-                id = tx.createdAt + tx.id.toLong(),
-                title = tx.transactionNo,
-                subtitle = "Penjualan • ${tx.paymentMethod}",
-                amount = tx.total,
-                isIncome = true
-            )
+            CashFlow(tx.createdAt + tx.id, tx.transactionNo, "Penjualan • ${tx.paymentMethod}", tx.total, true)
         } + todayExpenses.map { e ->
-            CashFlow(
-                id = e.createdAt + e.id.toLong() + 1_000_000L,
-                title = e.category,
-                subtitle = e.note?.takeIf { it.isNotBlank() }?.let { "Pengeluaran • $it" } ?: "Pengeluaran",
-                amount = e.amount,
-                isIncome = false
-            )
+            CashFlow(e.createdAt + e.id + 1_000_000L, e.category, e.note?.takeIf { it.isNotBlank() }?.let { "Pengeluaran • $it" } ?: "Pengeluaran", e.amount, false)
         }).sortedByDescending { it.id }.take(20)
     }
 
-    val navMenus = listOf(
-        NavItem("Kasir", Icons.Default.PointOfSale, NavRoute.cashier),
-        NavItem("Produk & Stok", Icons.Default.Inventory, NavRoute.products),
-        NavItem("Pelanggan & Bon", Icons.Default.People, NavRoute.customers),
-        NavItem("Sesi Kas", Icons.Default.AccountBalanceWallet, NavRoute.cash),
-        NavItem("Pengeluaran", Icons.Default.MoneyOff, NavRoute.expenses),
-        NavItem("Laporan", Icons.Default.Assessment, NavRoute.reports),
-        NavItem("Printer", Icons.Default.Print, NavRoute.printer),
-        NavItem("Pengaturan", Icons.Default.Settings, NavRoute.settings),
-    )
-
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        // Header — sapaan hangat ala bakery
-        GlassCard(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Selamat berjualan 👋",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(text = store?.name?.takeIf { it.isNotBlank() } ?: "Toko Saya", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                    Text(
-                        text = "Dashboard Owner",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(onClick = {
-                    navController.navigate(NavRoute.pin) {
-                        popUpTo(NavRoute.dashboard) { inclusive = true }
-                    }
-                }) {
-                    Icon(Icons.Default.Lock, contentDescription = "Kunci Layar", tint = MaterialTheme.colorScheme.primary)
-                }
-            }
+    val menus = buildList {
+        add(NavItem("Kasir", Icons.Default.PointOfSale, NavRoute.cashier))
+        add(NavItem("Riwayat", Icons.Default.ReceiptLong, NavRoute.transactions))
+        if (isOwner) {
+            add(NavItem("Produk & Stok", Icons.Default.Inventory, NavRoute.products))
+            add(NavItem("Pelanggan & Bon", Icons.Default.People, NavRoute.customers))
+            add(NavItem("Sesi Kas", Icons.Default.AccountBalanceWallet, NavRoute.cash))
+            add(NavItem("Laporan", Icons.Default.Assessment, NavRoute.reports))
+            add(NavItem("Printer", Icons.Default.Print, NavRoute.printer))
+            add(NavItem("Pengaturan", Icons.Default.Settings, NavRoute.settings))
+        } else {
+            add(NavItem("Sesi Kas", Icons.Default.AccountBalanceWallet, NavRoute.cash))
+            add(NavItem("Printer", Icons.Default.Print, NavRoute.printer))
         }
+    }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Ringkasan Finansial Hari Ini
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+    val content: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier.fillMaxSize()
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState())
         ) {
-            GlassCard(modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text("Omzet Hari Ini", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(formatRp(totalToday), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-            GlassCard(modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text("Pengeluaran", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(formatRp(totalExpense), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
-                }
-            }
-            GlassCard(modifier = Modifier.weight(1f)) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text("Uang Bersih", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(formatRp(netToday), style = MaterialTheme.typography.titleMedium)
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Aksi: Arus kas & Export PDF
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                onClick = { navController.navigate(NavRoute.reports) },
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(Icons.Default.Assessment, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(6.dp))
-                Text("Laporan Lengkap")
-            }
-            OutlinedButton(
-                onClick = {
-                    scope.launch {
-                        val file = PdfExporter.exportReport(
-                            context = context,
-                            store = store ?: Store(),
-                            transactions = transactions,
-                            expenses = expenses,
-                            periodLabel = "Laporan Keseluruhan"
-                        )
-                        val uri = FileProvider.getUriForFile(
-                            context,
-                            "${BuildConfig.APPLICATION_ID}.fileprovider",
-                            file
-                        )
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "application/pdf"
-                            putExtra(Intent.EXTRA_STREAM, uri)
-                            putExtra(Intent.EXTRA_SUBJECT, "Laporan Keuangan POS Kelontong")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        context.startActivity(Intent.createChooser(intent, "Bagikan Laporan PDF"))
-                    }
-                },
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(6.dp))
-                Text("Export PDF")
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text("Menu Navigasi", style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Grid Menu
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(120.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.weight(1f)
-        ) {
-            items(navMenus) { item ->
-                GlassCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { navController.navigate(item.route) }
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(item.icon, contentDescription = item.title, modifier = Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            item.title,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 2,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
+                    Column(Modifier.weight(1f)) {
+                        Text("Selamat berjualan 👋", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(store?.name?.takeIf { it.isNotBlank() } ?: "Toko Saya",
+                            style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                        Text(if (isOwner) "Dashboard Owner" else "Dashboard Kasir",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    IconButton(onClick = {
+                        session.logout()
+                        navController.navigate(NavRoute.pin) { popUpTo(NavRoute.dashboard) { inclusive = true } }
+                    }) { Icon(Icons.Default.Lock, "Kunci Layar", tint = MaterialTheme.colorScheme.primary) }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+
+            // Statistik utama — grid adaptif
+            val statCards = buildList {
+                add("Omzet Hari Ini" to formatRp(totalToday))
+                add("Transaksi" to "${stats.count} transaksi")
+                add("Rata-rata" to formatRp(stats.average))
+                if (isOwner) {
+                    add("Pengeluaran" to formatRp(totalExpense))
+                    add("Laba Kotor" to formatRp(stats.grossProfit))
+                    add("Laba Bersih" to formatRp(stats.netProfit))
+                    add("Total Pendapatan" to formatRp(stats.revenue))
+                    add("Piutang" to formatRp(totalDebt))
+                }
+            }
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(if (adaptive.isCompact) 150.dp else 180.dp),
+                modifier = Modifier.heightIn(max = if (adaptive.twoPane) 220.dp else 400.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                userScrollEnabled = false
+            ) {
+                items(statCards) { (label, value) ->
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                        }
                     }
                 }
             }
-        }
+            Spacer(Modifier.height(12.dp))
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Arus Kas — apa saja yang masuk & keluar hari ini
-        GlassCard(modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 220.dp)) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Arus Kas Hari Ini", style = MaterialTheme.typography.titleSmall)
-                    Text("${cashFlows.size} transaksi", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                if (cashFlows.isEmpty()) {
-                    Text("Belum ada arus kas hari ini", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    LazyColumn {
-                        items(cashFlows, key = { it.id }) { flow ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = if (flow.isIncome) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = if (flow.isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                                )
-                                Spacer(Modifier.size(8.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(flow.title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                    Text(flow.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                }
-                                Text(
-                                    (if (flow.isIncome) "+" else "-") + formatRp(flow.amount),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (flow.isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
+            if (isOwner) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { navController.navigate(NavRoute.reports) }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Assessment, null, Modifier.size(18.dp))
+                        Spacer(Modifier.size(6.dp)); Text("Laporan")
                     }
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            val file = PdfExporter.exportReport(context, store ?: Store(), transactions, expenses, "Laporan Keseluruhan")
+                            val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.fileprovider", file)
+                            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                                type = "application/pdf"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }, "Bagikan Laporan PDF"))
+                        }
+                    }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.FileDownload, null, Modifier.size(18.dp))
+                        Spacer(Modifier.size(6.dp)); Text("Export PDF")
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+
+            if (adaptive.twoPane) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) { MenuGrid(menus, navController) }
+                    Column(Modifier.weight(1f)) {
+                        InfoPanels(lowStock, stats.topProducts, openSession, cashFlows)
+                    }
+                }
+            } else {
+                MenuGrid(menus, navController)
+                Spacer(Modifier.height(12.dp))
+                InfoPanels(lowStock, stats.topProducts, openSession, cashFlows)
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+
+    if (adaptive.twoPane) {
+        content()
+    } else {
+        Box(Modifier.fillMaxSize()) { content() }
+    }
+}
+
+@Composable
+private fun MenuGrid(menus: List<NavItem>, navController: NavHostController) {
+    Text("Menu Navigasi", style = MaterialTheme.typography.titleMedium)
+    Spacer(Modifier.height(8.dp))
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(110.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.heightIn(max = 360.dp).fillMaxWidth(),
+        userScrollEnabled = false
+    ) {
+        items(menus) { item ->
+            GlassCard(Modifier.fillMaxWidth().clickable { navController.navigate(item.route) }) {
+                Column(
+                    Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(item.icon, null, Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.height(6.dp))
+                    Text(item.title, style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
     }
 }
 
-fun formatRp(value: Long): String {
-    val formatter = NumberFormat.getNumberInstance(Locale("in", "ID"))
-    return "Rp " + formatter.format(value)
+@Composable
+private fun InfoPanels(
+    lowStock: List<Product>,
+    topProducts: List<TopProduct>,
+    openSession: CashSession?,
+    cashFlows: List<CashFlow>
+) {
+    if (lowStock.isNotEmpty()) {
+        GlassCard(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Stok Menipis (${lowStock.size})", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+                lowStock.take(4).forEach { p ->
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(p.name, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Text("${formatQty(p.stock.toDouble())} ${p.unit}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    GlassCard(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Column(Modifier.padding(12.dp)) {
+            Text("Produk Terlaris Hari Ini", style = MaterialTheme.typography.titleSmall)
+            if (topProducts.isEmpty()) {
+                Text("Belum ada penjualan hari ini", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                topProducts.forEach { p ->
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(p.name, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        Text("${formatQty(p.qty)} • ${formatRp(p.revenue)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    GlassCard(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Column(Modifier.padding(12.dp)) {
+            Text("Status Sesi Kas", style = MaterialTheme.typography.titleSmall)
+            Text(
+                if (openSession != null) "AKTIF sejak ${formatDate(openSession.openedAt)}" else "Belum ada sesi dibuka",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (openSession != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    GlassCard(Modifier.fillMaxWidth().heightIn(min = 100.dp, max = 220.dp)) {
+        Column(Modifier.padding(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Arus Kas Hari Ini", style = MaterialTheme.typography.titleSmall)
+                Text("${cashFlows.size} transaksi", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(6.dp))
+            if (cashFlows.isEmpty()) {
+                Text("Belum ada arus kas hari ini", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                LazyColumn {
+                    items(cashFlows, key = { it.id }) { flow ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                if (flow.isIncome) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                                null, Modifier.size(18.dp),
+                                tint = if (flow.isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            )
+                            Spacer(Modifier.size(8.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(flow.title, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                Text(flow.subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            }
+                            Text((if (flow.isIncome) "+" else "-") + formatRp(flow.amount),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (flow.isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

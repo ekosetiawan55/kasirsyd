@@ -34,7 +34,11 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.compose.ui.platform.LocalContext
+import com.poskelontong.app.data.SessionManager
+import com.poskelontong.app.data.UserRole
 import com.poskelontong.app.data.repository.StoreRepository
+import com.poskelontong.app.di.AppModule
+import com.poskelontong.app.ui.nav.NavRoute
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.theme.SimpleSegmentedButtons
 import com.poskelontong.app.ui.util.NumericKeyboard
@@ -45,7 +49,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun PinLockScreen(navController: NavHostController) {
     val context = LocalContext.current
-    val storeRepo = remember { StoreRepository(context) }
+    val storeRepo = remember { AppModule.store(context) }
+    val session = remember { AppModule.session(context) }
     var pin by remember { mutableStateOf("") }
     var pinVisible by remember { mutableStateOf(false) }
     var role by remember { mutableStateOf("OWNER") }
@@ -99,7 +104,7 @@ fun PinLockScreen(navController: NavHostController) {
                 onClick = {
                     scope.launch {
                         attemptLogin(
-                            storeRepo, scope, navController, pin, role,
+                            storeRepo, session, scope, navController, pin, role,
                             attempts, { attempts = it },
                             { lockedUntil = it }, { message = it }
                         )
@@ -124,6 +129,7 @@ fun PinLockScreen(navController: NavHostController) {
 
 private suspend fun attemptLogin(
     storeRepo: StoreRepository,
+    session: SessionManager,
     scope: CoroutineScope,
     navController: NavHostController,
     pin: String,
@@ -144,8 +150,10 @@ private suspend fun attemptLogin(
     if (isValid) {
         setAttempts(0)
         setMessage("")
-        navController.navigate(if (role == "OWNER") "dashboard" else "cashier") {
-            popUpTo("pin") { inclusive = true }
+        val userRole = if (role == "OWNER") UserRole.OWNER else UserRole.CASHIER
+        session.login(userRole, if (userRole == UserRole.OWNER) store?.ownerName.orEmpty() else "Kasir")
+        navController.navigate(NavRoute.dashboard) {
+            popUpTo(NavRoute.pin) { inclusive = true }
         }
     } else {
         val newAttempts = attempts + 1
