@@ -15,8 +15,8 @@ android {
         applicationId = "com.poskelontong.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 19
-        versionName = "1.3.3"
+        versionCode = 20
+        versionName = "1.3.4"
 
         // BuildConfig untuk konfigurasi lisensi dan admin WhatsApp.
         // Mode testing internal: nilai ikut di-commit di repo.
