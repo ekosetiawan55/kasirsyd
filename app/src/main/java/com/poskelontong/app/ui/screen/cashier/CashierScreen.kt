@@ -152,7 +152,7 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
     LaunchedEffect(Unit) { storeInfo = storeRepo.getStore() }
 
     // Jika ada transaksi pending dari ViewModel (mis. setelah kembali dari layar lain), tampilkan review.
-    val pending by vm.pendingTransaction
+    val pending = vm.pendingTransaction
     LaunchedEffect(pending) {
         if (pending != null && success == null) success = pending
     }
