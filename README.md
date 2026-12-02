@@ -1,179 +1,104 @@
-# Dokumentasi POS Kelontong
+# POS Kelontong — Aplikasi Kasir Android Modern
 
-Aplikasi kasir (Point of Sale) Android untuk toko kelontong, dibangun dengan **Kotlin + Jetpack Compose** dan penyimpanan lokal **Room (SQLite)**. Aplikasi berjalan offline dengan opsi aktivasi lisensi online, ditujukan untuk perangkat Android landscape (tablet/HP).
+Aplikasi Point of Sale (POS) Android **offline-first** untuk toko kelontong, dibangun dengan **Kotlin + Jetpack Compose + Room Database**. Seluruh fitur operasional berjalan tanpa internet; koneksi hanya diperlukan untuk aktivasi lisensi awal dan pemeriksaan update.
 
 - **Package:** `com.poskelontong.app`
-- **Bahasa / SDK:** Kotlin, `minSdk 24`, `compileSdk`/`targetSdk 34`
-- **Versi:** `1.2.11` (versionCode 15)
-- **Database:** Room `pos_kelontong_db` (versi 3, `fallbackToDestructiveMigration`)
+- **SDK:** minSdk 24, compile/targetSdk 34
+- **Versi:** lihat `versionName` di `app/build.gradle.kts`
+- **Database:** `pos_kelontong_db` **v4** — migrasi additif v3→v4, **tanpa destructive migration**
+- **Build:** dijalankan melalui GitHub Actions (`.github/workflows/build.yml`); artefak APK debug & release diunggah sebagai artifact
 
 ---
 
-## 1. Ringkasan Fitur
+## 1. Fitur Utama
 
 | Modul | Status | Keterangan |
 |-------|--------|------------|
-| Aktivasi Lisensi | Selesai | Aktivasi kode online, trial 7 hari, beli via WhatsApp admin |
-| Setup Wizard | Selesai | 4 langkah: identitas toko, owner/PIN, pembayaran, perangkat |
-| Kunci PIN | Selesai | Peran Owner/Kasir, kunci 30 detik setelah 3x salah |
-| Dashboard Owner | Selesai | Ringkasan omzet/pengeluaran/bersih hari ini + menu grid |
-| Kasir / Transaksi | Selesai | Katalog, keranjang, diskon, 4 metode bayar, potong stok otomatis |
-| Produk & Stok | Selesai | CRUD produk, barcode, satuan, modal/harga jual, peringatan stok |
-| Pelanggan & Bon | Selesai | CRUD pelanggan, catat pembayaran bon, tagih via WhatsApp |
-| Sesi Kas | Selesai | Buka/tutup kas, hitung ekspektasi & selisih fisik |
-| Pengeluaran | Selesai | Catat pengeluaran dengan kategori & chip saran |
-| Laporan | Selesai | Filter harian/7 hari/30 hari/semua, rincian per metode bayar |
-| Printer ESC/POS | Selesai | Print struk via Bluetooth SPP, 58mm/80mm, test print |
-| Pengaturan Toko | Selesai | Edit identitas, ubah PIN, kontak admin |
-| CI/CD | Selesai | GitHub Actions build APK release + GitHub Release |
-| Cek & Install Update | Selesai | Cek rilis terbaru via GitHub API, download APK, install |
-| PIN disamarkan | Selesai | Ikon mata untuk tampilkan/sembunyikan PIN |
-| Scan Barcode/QR | Selesai | Kamera + ML Kit + suara beep, isi field barcode saat tambah produk |
-| Preview & share nota | Selesai | Preview format ESC/POS asli + bagikan PNG ke WhatsApp |
-| Backup & Restore DB | Selesai | Ekspor/pullihkan database Room via FileProvider |
-| Sync Google | Segera hadir | Tombol placeholder di Pengaturan |
+| Lisensi & Trial | ✅ | Aktivasi kode online (hanya saat aktivasi), trial 7 hari, validasi expired lokal |
+| Setup Wizard | ✅ | Identitas toko, owner/PIN, metode pembayaran & rekening, ukuran kertas — **semua disimpan** |
+| Login & Role | ✅ | PIN Owner/Kasir, lock 30 detik setelah 3x salah, sesi tersimpan, role divalidasi di navigasi **dan** business logic |
+| Tema | ✅ | Gaya Bakery / Gradient Glass; mode Sistem / Terang / Gelap, langsung diterapkan tanpa restart |
+| Smart Adaptive UI | ✅ | WindowSizeClass (ukuran jendela nyata, termasuk multi-window): bottom nav di HP, navigation rail + 2 panel di tablet |
+| Dashboard | ✅ | Owner: omzet, transaksi, rata-rata, pengeluaran, laba kotor/bersih, pendapatan, piutang, produk terlaris, stok menipis, sesi kas, arus kas. Kasir: ringkasan operasional. Data real-time dari Room |
+| Kasir / Checkout | ✅ | Pencarian + filter kategori, keranjang persisten (ViewModel + SavedStateHandle), diskon nominal/%, tunai (kembalian otomatis), QRIS, Transfer, BON; **checkout atomik** dengan validasi stok dari DB |
+| Produk & Stok | ✅ | CRUD, kategori, barcode scanner, penyesuaian stok bervalidasi + riwayat mutasi, hapus aman bila sudah dipakai transaksi |
+| Riwayat Transaksi | ✅ | Filter tanggal/metode/status/kasir/pencarian, detail item, cetak ulang, bagikan nota, **pembatalan ber-status** (bukan delete) + alasan & pengembalian stok/piutang (Owner only) |
+| Pelanggan & Utang | ✅ | CRUD, filter berhutang/lunas, pembayaran bon atomik dengan batas saldo, riwayat pembayaran & transaksi, tagih WhatsApp |
+| Laporan | ✅ | Periode preset + rentang bebas, perbandingan periode, grafik harian, produk terlaris, performa kasir, metode bayar, omzet/laba kotor/laba bersih/arus kas/piutang (transaksi dibatalkan dikecualikan) |
+| Sesi Kas | ✅ | Buka/tutup shift, modal awal, ekspektasi kas tunai, selisih fisik, riwayat & petugas |
+| Pengeluaran | ✅ | Tambah/edit/hapus (Owner), kategori, tanggal bebas (DatePicker), filter & total |
+| Printer ESC/POS | ✅ | Bluetooth SPP 58/80 mm (ukuran tersimpan), struk rapi, **cetak ulang transaksi mana pun**, preview & bagikan PNG, test print |
+| Backup & Restore | ✅ | Checkpoint WAL, validasi integritas SQLite & versi skema, konfirmasi tertulis, reset koneksi & restart setelah restore |
+| Update Checker | ✅ | GitHub Release API, unduh & pasang APK |
+| Google Sync | ⏳ **Coming Soon** | Halaman informasi; **tanpa** Firebase/login Google/koneksi cloud. Aplikasi tetap penuh secara offline |
 
 ---
 
-## 1b. Tema & Update (tambahan terbaru)
-
-- **Tema Bakery (terang hangat):** background cream `#FBF6EE`, kartu putih dengan border tipis hangat, aksen oranye terakota `#E07A3F`, teks cokelat espresso. Tema default **terang** sehingga tidak ada lagi tabrakan warna saat mode device berbeda dengan app.
-- Perbaikan bug teks tindih: `GlassCard` sekarang memakai `MaterialTheme.colorScheme.surface`/`onSurface` (sebelumnya hardcode surface gelap + teks putih).
-- **Cek Update:** di Pengaturan Toko → "Cek Update Aplikasi". Memanggil GitHub Release API, membandingkan `tag_name` dengan `BuildConfig.VERSION_NAME`, mengunduh aset `.apk`, lalu memicu installer via FileProvider. Membutuhkan izin `REQUEST_INSTALL_PACKAGES`.
-
----
-
-## 2. Arsitektur
+## 2. Arsitektur & Keamanan Data
 
 ```
 app/src/main/java/com/poskelontong/app/
-├── MainActivity.kt              # Entry point, setContent -> AppNavGraph
-├── MyApplication.kt             # Application class
-├── di/AppModule.kt              # Singleton sederhana (license/pos/store repo)
+├── MainActivity.kt              # Entry point + ThemeController (Sistem/Terang/Gelap, Bakery/Gradient Glass)
 ├── data/
+│   ├── SessionManager.kt        # Sesi login & role (StateFlow)
+│   ├── SettingsManager.kt       # Pengaturan lokal non-skema (kertas, metode bayar, rekening, QRIS)
 │   ├── local/
-│   │   ├── PosDatabase.kt       # Room DB (10 entity, versi 3)
-│   │   ├── entity/              # Store, Product, Customer, Transaction,
-│   │   │                        # TransactionItem, StockMovement, CashSession,
-│   │   │                        # Expense, DebtPayment, License
-│   │   ├── dao/                 # DAO per entity (Flow + suspend)
-│   │   └── typeconverters/      # Converters.kt
+│   │   ├── PosDatabase.kt       # Room v4 + migrasi eksplisit (tanpa destructive upgrade)
+│   │   ├── Migrations.kt        # 1→3, 2→3 (no-op aman), 3→v4 (kolom audit transaksi)
+│   │   ├── entity/ dao/         # 10 entity + DAO (query agregat & atomik)
 │   └── repository/
-│       ├── PosRepository.kt     # Operasional POS (produk, transaksi, kas, dll)
-│       ├── StoreRepository.kt   # Data toko
-│       └── LicenseRepository.kt # Aktivasi & validasi lisensi online
+│       ├── PosRepository.kt     # @Transaction: checkout, pembatalan, stok, utang, produk
+│       ├── StoreRepository.kt / LicenseRepository.kt / UpdateRepository.kt
+├── di/AppModule.kt              # Singleton bersama + clearRepositories() setelah restore
 └── ui/
-    ├── nav/AppNavGraph.kt       # Navigasi Compose + Scaffold (imePadding)
-    ├── theme/                   # Color, Theme (GlassCard, SegmentedButtons)
-    ├── util/EscPosPrinter.kt    # Generator byte ESC/POS + koneksi Bluetooth
-    └── screen/                  # Semua layar (splash, license, setup, pin,
-                                 # dashboard, cashier, products, customers,
-                                 # cash, expenses, reports, printer, store)
+    ├── CheckoutViewModel.kt     # Keranjang & input transaksi selamat dari rotasi/process death
+    ├── nav/AppNavGraph.kt       # Navigasi adaptif + role guard
+    ├── screen/                  # Semua layar ( adaptive )
+    └── theme/                   # Color, Theme, ThemeController, GradientGlassComponents
 ```
 
-**Pola:** Repository + Room, state management via `collectAsState` (Flow), tanpa ViewModel (state lokal di composable). DI manual lewat `AppModule` dan `remember { ... }`.
+**Prinsip konsistensi data:**
+- Harga & stok selalu diambil ulang dari database saat checkout — UI tidak dipercaya.
+- Checkout, pembatalan, penyesuaian stok, dan pembayaran utang berada dalam transaksi Room; rollback otomatis bila gagal.
+- Stok berkurang bersamaan dengan tersimpannya transaksi + `StockMovement OUT`.
+- Pembatalan tidak menghapus baris: status → `CANCELLED`, stok dikembalikan, piutang BON dikurangi, dicatat sebagai `StockMovement IN` dengan alasan.
+- Laporan hanya menghitung transaksi `COMPLETED`.
+
+**Migrasi:** `fallbackToDestructiveMigration()` **dihapus**. Migrasi additif v3→v4 menambah `cancelReason`, `cancelledAt`, `cashSessionId`, `customerName` pada tabel `transactions`. Skema diekspor ke `app/schemas/`.
 
 ---
 
-## 3. Model Data (Room Entity)
+## 3. Smart Adaptive Application
 
-- **Store** — profil toko (nama, alamat, HP, footer struk, owner, PIN owner/kasir, path logo/QRIS). Primary key `id = 1`.
-- **Product** — barcode (unik), nama, kategori, satuan, harga modal/jual, stok, minStok, foto. FK ke Store (CASCADE).
-- **Customer** — nama, HP, alamat, `debt` (total bon). FK ke Store.
-- **Transaction** — nomor unik, tipe (SALE), metode (CASH/QRIS/TRANSFER/BON), subtotal, diskon, pajak, total, tunai/kembalian, status, pelanggan/kasir. FK ke Store.
-- **TransactionItem** — item per transaksi (produk, qty, harga, diskon, total). FK ke Transaction (CASCADE).
-- **StockMovement** — mutasi stok IN/OUT dengan referensi transaksi.
-- **CashSession** — sesi kas (modal awal, fisik, ekspektasi, selisih, status OPEN/CLOSED).
-- **Expense** — pengeluaran (kategori, jumlah, catatan, nota).
-- **DebtPayment** — pembayaran bon pelanggan.
-- **License** — kode lisensi, tipe, deviceId, masa aktif, status aktif.
+`rememberAdaptiveLayout()` memakai `WindowSizeClass.calculateFromSize(LocalWindowInfo.current.containerSize)` — mengikuti **ukuran jendela aplikasi**, bukan orientasi perangkat atau `screenWidthDp` statis. Karena itu perilaku benar pada:
 
----
+- Smartphone portrait kecil → navigasi bawah, satu kolom, tab Katalog/Keranjang.
+- Smartphone landscape → navigasi bawah, layout ringkas.
+- Tablet portrait → navigation rail, dashboard multi-kolom, kasir 2 panel.
+- Tablet landscape lebar → rail + panel produk & keranjang berdampingan, grafik & statistik sejajar.
+- Multi-window / split screen → ukuran jendela berubah, layout menyesuaikan otomatis.
 
-## 4. Alur Penggunaan (Navigation)
-
-`NavRoute`: splash → license → setup → pin → dashboard → (cashier/products/customers/cash/expenses/reports/printer/settings)
-
-1. **Splash** — cek lisensi aktif. Jika belum → License; jika sudah tapi toko belum di-setup → Setup; jika sudah → PIN.
-2. **License** — aktivasi kode (butuh internet saat aktivasi awal), trial 7 hari (1x per device), atau tombol beli via WhatsApp admin.
-3. **Setup Wizard** — 4 langkah, validasi PIN owner 4–6 digit & konfirmasi, simpan Store lalu ke PIN.
-4. **PIN Lock** — pilih peran Owner/Kasir; Owner → Dashboard, Kasir → Cashier. 3x salah = kunci 30 detik.
-5. **Dashboard** — ringkasan finansial hari ini + grid menu ke semua modul.
-6. **Kasir** — transaksi utama (lihat bagian 5).
-7. **Printer** — dipanggil dari dialog sukses kasir atau menu Pengaturan.
+State penting (keranjang, qty, diskon, nominal, tab, filter, pencarian, pelanggan BON) disimpan di `CheckoutViewModel` + `SavedStateHandle`, sehingga selamat saat rotasi, perubahan ukuran jendela, dan pemulihan proses.
 
 ---
 
-## 5. Detail Modul Penting
+## 4. Build & Testing
 
-### Kasir / Transaksi (`CashierScreen.kt`)
-- Layout 2 panel: katalog produk (grid adaptif 60%) + keranjang & pembayaran (40%).
-- Pencarian nama/barcode, tambah/kurang qty, hapus item.
-- Diskon menerima format nominal (`5000`) atau persen (`10%`), dibatasi maksimal subtotal.
-- Tombol uang cepat (10k/20k/50k/100k) + "Pas".
-- **4 metode bayar:** Tunai, QRIS, Transfer, BON/Hutang.
-- `performCheckout()` menyimpan Transaction + items, **memotong stok produk**, dan mencatat StockMovement OUT. Nomor transaksi format `TRX-yyyyMMddHHmmss-<random>`.
-- Dialog sukses menampilkan detail + tombol ke Printer.
+Semua build dijalankan di GitHub Actions. Workflow `.github/workflows/build.yml`:
 
-### Produk & Stok (`ProductsScreen.kt`)
-- CRUD via dialog, pencarian, peringatan stok menipis (`stock <= minStock`).
-- Stok awal dicatat sebagai StockMovement IN.
+1. `compileDebugKotlin` — deteksi error lebih awal
+2. `testDebugUnitTest`
+3. `lintDebug` (report diunggah sebagai artifact)
+4. `assembleDebug` + `assembleRelease` (APK diunggah sebagai artifact)
+5. GitHub Release otomatis saat push tag `v*`
 
-### Pelanggan & Bon (`CustomersScreen.kt`)
-- CRUD pelanggan + hutang awal, catat pembayaran bon (mengurangi `debt`, menyimpan DebtPayment), tombol **Tagih WA** (otomatis normalisasi nomor 08xx → 62xx).
-
-### Sesi Kas (`CashSessionScreen.kt`)
-- Buka kas dengan modal awal; sistem menghitung penjualan tunai selama sesi + ekspektasi kas fisik; tutup kas mencatat selisih.
-
-### Laporan (`ReportsScreen.kt`)
-- Filter periode (Hari Ini / 7 Hari / 30 Hari / Semua), total omzet, pengeluaran, laba bersih, rincian per metode bayar.
-
-### Printer ESC/POS (`EscPosPrinter.kt` + `PrinterSettingsScreen.kt`)
-- Koneksi Bluetooth SPP (UUID standar), format 58mm (32 kolom) / 80mm (48 kolom).
-- `buildReceipt()` menyusun struk dari data Store + Transaction + items (header toko, rincian, total, footer, cut).
-- Test print ke printer terpairing terdekat.
-
-### Lisensi (`LicenseRepository.kt`)
-- `activateLicense()`: fetch `licenses.json` dari `BuildConfig.LICENSE_URL`, cocokkan kode, cek dipakai di device lain / kadaluarsa, simpan lisensi lokal.
-- `startTrial()`: trial 7 hari, hanya 1x per device.
-- deviceId memakai `Settings.Secure.ANDROID_ID`.
-- Daftar kode demo ada di `licenses.json` (DEMO-7HARI, DEMO-POSKELONTONG).
+Pengujian fungsional yang disarankan di perangkat: login Owner/Kasir → transaksi tunai & kembalian → BON & bayar utang → pembatalan → stok → laporan → shift kas → printer → backup/restore. Uji adaptive pada 5 ukuran jendela dan 3 mode tema.
 
 ---
 
-## 6. Konfigurasi & Build
+## 5. Catatan
 
-- `app/build.gradle.kts`: Compose BOM 2024.10.00, Navigation 2.7.7, Room 2.6.1 (KSP), Coil 2.7.0.
-- `BuildConfig.LICENSE_URL` menunjuk ke `licenses.json` di GitHub; `BuildConfig.ADMIN_WA` nomor admin.
-- Signing release opsional: membaca `keystore.properties` (mode testing internal — keystore & kredensial di-commit).
-- `proguard-rules.pro` tersedia; `isMinifyEnabled = false` untuk release saat ini.
-
-### CI/CD (`.github/workflows/build.yml`)
-- Trigger: push tag `v*` atau manual (`workflow_dispatch`).
-- JDK 17 + Android SDK 34 → `./gradlew assembleRelease` → upload artifact APK → buat GitHub Release (khusus tag).
-
----
-
-## 7. Tema & UI
-
-- Tema gelap dominant (hitam matte + aksen hijau `#1DB954`), mendukung light mode.
-- Komponen kustom: `GlassCard`, `GlassSurfaceContainer`, `SimpleSegmentedButtons`.
-- Responsif: `Scaffold` dengan `systemBarsPadding()` + `imePadding()` (konten naik saat keyboard muncul), grid adaptif (`GridCells.Adaptive`), form/dialog scrollable.
-- Orientasi terkunci **landscape** (`screenOrientation="landscape"`), `windowSoftInputMode="adjustResize"`.
-
----
-
-## 8. Izin (Permissions)
-
-INTERNET, ACCESS_NETWORK_STATE, BLUETOOTH(_CONNECT/_SCAN), CAMERA, READ/WRITE_EXTERNAL_STORAGE (maxSdk 28), READ_MEDIA_IMAGES(_VISUAL_USER_SELECTED). Fitur kamera & bluetooth `required=false`. FileProvider dikonfigurasi untuk berbagi file (mis. foto/nota).
-
----
-
-## 9. Status & Catatan
-
-Seluruh modul inti sudah selesai dan terintegrasi. Beberapa hal yang masih memakai state lokal / placeholder (kandidat pengembangan lanjutan):
-
-- Pemilihan gambar logo/QRIS di Setup masih menandai flag saja (belum menyimpan path aktual).
-- Field `qrisProofPath`, `transferBank`, `transferRef`, `cashierId` sudah ada di entity namun belum diisi penuh oleh UI kasir.
-- Belum ada ViewModel/Use Case terpisah (state di composable) — cukup untuk skala aplikasi ini.
-- `versionCode`/`versionName` masih 1/1.0.0.
+- Google Sync sengaja tetap **Coming Soon** sesuai requirement; tidak ada Firebase maupun login Google.
+- QRIS menampilkan QR statis toko sebagai referensi; verifikasi pembayaran tetap dilakukan manual oleh kasir (tidak ada klaim verifikasi otomatis).
+- Aset lama (logo/QRIS dari setup wizard) kini benar-benar disimpan melalui `SettingsManager`.
+- Detail audit awal ada di `AUDIT.md`.
