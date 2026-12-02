@@ -42,6 +42,7 @@ jobs:
 
       - name: Compile Kotlin (cepat, gagal lebih awal)
         run: |
+          echo "::error::CI_PROBE_COMPILE_STEP_REACHED"
           set -o pipefail
           ./gradlew compileDebugKotlin --no-daemon --console=plain --stacktrace 2>&1 | tee compile-kotlin.log
           status=${PIPESTATUS[0]}
