@@ -64,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -334,6 +335,8 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
 
     success?.let { result ->
         val tx = result.transaction
+        val cols = ReceiptUtil.colsFor(settings.paperSize.value)
+        val receiptText = ReceiptUtil.buildReceiptText(storeInfo ?: Store(), tx, result.items, cols)
         AlertDialog(
             onDismissRequest = {
                 // Jangan hapus pendingTransaksi saat dialog ditutup; biarkan pengguna kembali ke review.
@@ -341,7 +344,7 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
             },
             title = { Text("Review Transaksi") },
             text = {
-                Column {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text("No: ${tx.transactionNo}")
                     Text("Metode: ${tx.paymentMethod}")
                     Text("Total: ${formatRp(tx.total)}")
@@ -351,10 +354,20 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
                     }
                     if (tx.paymentMethod == "BON") Text("Pelanggan: ${tx.customerName ?: "-"}")
                     Spacer(Modifier.height(8.dp))
+                    Text("Preview Nota (${settings.paperSize.value})", style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(4.dp))
+                    GlassCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text(
+                                text = receiptText,
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = {
-                        val cols = ReceiptUtil.colsFor(settings.paperSize.value)
-                        val text = ReceiptUtil.buildReceiptText(storeInfo ?: Store(), tx, result.items, cols)
-                        val file = ReceiptUtil.renderPng(context, text, cols, storeInfo?.logoPath)
+                        val file = ReceiptUtil.renderPng(context, receiptText, cols, storeInfo?.logoPath)
                         val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.fileprovider", file)
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "image/png"
