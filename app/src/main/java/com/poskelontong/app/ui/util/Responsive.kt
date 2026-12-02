@@ -5,11 +5,10 @@ import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 
 /**
  * Klasifikasi ruang aplikasi yang sebenarnya (bukan jenis perangkat).
@@ -32,18 +31,15 @@ data class AdaptiveLayout(
     val isExpanded get() = width.isExpanded
 }
 
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3WindowSizeClassApi::class)
+@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
 fun rememberAdaptiveLayout(): AdaptiveLayout {
-    // LocalWindowInfo mengikuti ukuran kontainer jendela (termasuk multi-window).
-    val containerSize = LocalWindowInfo.current.containerSize
-    val density = LocalDensity.current
-    val sizeClass = remember(containerSize, density) {
-        with(density) {
-            WindowSizeClass.calculateFromSize(
-                DpSize(containerSize.width.toDp(), containerSize.height.toDp())
-            )
-        }
+    // LocalConfiguration mengikuti ukuran jendela aplikasi (termasuk multi-window).
+    val configuration = LocalConfiguration.current
+    val sizeClass = remember(configuration.screenWidthDp, configuration.screenHeightDp) {
+        WindowSizeClass.calculateFromSize(
+            DpSize(configuration.screenWidthDp.dp, configuration.screenHeightDp.dp)
+        )
     }
     return remember(sizeClass) {
         val width = when (sizeClass.widthSizeClass) {

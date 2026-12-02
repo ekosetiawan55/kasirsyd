@@ -157,7 +157,7 @@ fun SetupWizardScreen(navController: NavHostController) {
                             prefs.transferEnabled = transferEnabled
                             prefs.qrisOwnerName = qrisOwnerName
                             prefs.setPaperSize(paperSize)
-                            prefs.saveBanks(banks.map { Bank(it.name, it.accountNo, it.accountName) })
+                            prefs.saveBanks(banks.map { com.poskelontong.app.data.BankAccount(it.name, it.accountNo, it.accountName) })
                             navController.navigate("pin") { popUpTo("setup") { inclusive = true } }
                         }
                     },
