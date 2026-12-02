@@ -62,7 +62,7 @@ fun PrinterSettingsScreen(navController: NavHostController) {
     val posRepo = remember { AppModule.pos(context) }
     val storeRepo = remember { AppModule.store(context) }
     val settings = remember { AppModule.settings(context) }
-    val transactions by posRepo.getTransactions().collectAsStateWithLifecycle(initialValue = emptyList())
+    val transactions by remember(posRepo) { posRepo.getTransactions() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val paperSize by settings.paperSize.collectAsStateWithLifecycle()
 
     val requestedTxId = navController.currentBackStackEntry?.savedStateHandle?.get<Int>("print_tx_id")

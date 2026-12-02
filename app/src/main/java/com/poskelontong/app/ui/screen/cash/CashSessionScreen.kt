@@ -57,8 +57,8 @@ fun CashSessionScreen(navController: NavHostController) {
     val scope = rememberCoroutineScope()
     val layout = rememberAdaptiveLayout()
 
-    val sessions by repo.getCashSessions().collectAsState(initial = emptyList())
-    val transactions by repo.getTransactions().collectAsState(initial = emptyList())
+    val sessions by remember(repo) { repo.getCashSessions() }.collectAsState(initial = emptyList())
+    val transactions by remember(repo) { repo.getTransactions() }.collectAsState(initial = emptyList())
     val cashierName by session.cashierName.collectAsState(initial = null)
     val operatorName = cashierName?.takeIf { it.isNotBlank() } ?: "Kasir"
 

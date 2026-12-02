@@ -75,7 +75,7 @@ fun CustomersScreen(navController: NavHostController) {
     val scope = rememberCoroutineScope()
     val layout = rememberAdaptiveLayout()
 
-    val customers by repo.getCustomers().collectAsState(initial = emptyList())
+    val customers by remember(repo) { repo.getCustomers() }.collectAsState(initial = emptyList())
 
     var search by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("ALL") }

@@ -29,9 +29,9 @@ object ReceiptUtil {
         val sb = StringBuilder()
         val separator = { c: Char -> c.toString().repeat(cols) }
 
-        sb.appendLine(center(store.name, cols))
-        store.address?.let { if (it.isNotBlank()) sb.appendLine(center(it, cols)) }
-        store.phone?.let { if (it.isNotBlank()) sb.appendLine(center(it, cols)) }
+        wrapLines(store.name, cols).forEach { sb.appendLine(center(it, cols)) }
+        store.address?.let { wrapLines(it, cols).forEach { l -> sb.appendLine(center(l, cols)) } }
+        store.phone?.let { wrapLines(it, cols).forEach { l -> sb.appendLine(center(l, cols)) } }
         sb.appendLine(separator('='))
         sb.appendLine("No: ${tx.transactionNo}")
         sb.appendLine(SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(tx.createdAt)))
@@ -57,7 +57,8 @@ object ReceiptUtil {
             appendRow(sb, "Kembalian", rp(tx.change), cols)
         }
         sb.appendLine(separator('-'))
-        store.footer?.let { if (it.isNotBlank()) sb.appendLine(center(it, cols)) }
+        // Footer boleh beberapa baris (Enter) dan otomatis dibungkus sesuai lebar kertas.
+        store.footer?.let { wrapLines(it, cols).forEach { l -> sb.appendLine(center(l, cols)) } }
         return sb.toString()
     }
 
@@ -67,18 +68,19 @@ object ReceiptUtil {
         val lineHeight = 30f
         val pad = 28f
         val lines = text.lineSequence().toList()
-        val width = (cols * 14f + pad * 2).toInt().coerceAtLeast(340)
-        val height = (lines.size * lineHeight + pad * 2).toInt().coerceAtLeast(220)
-
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(Color.WHITE)
         val paint = Paint().apply {
             color = Color.rgb(46, 38, 32)
             textSize = fontSize
             typeface = Typeface.MONOSPACE
             isAntiAlias = true
         }
+        // Lebar gambar diukur dari lebar karakter monospace sebenarnya (akurat untuk 58mm & 80mm).
+        val width = (paint.measureText("0") * cols + pad * 2).toInt().coerceAtLeast(340)
+        val height = (lines.size * lineHeight + pad * 2).toInt().coerceAtLeast(220)
+
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.WHITE)
         var y = pad + fontSize
         for (line in lines) {
             canvas.drawText(line, pad, y, paint)
@@ -97,7 +99,7 @@ object ReceiptUtil {
     }
 
     /** Bungkus teks panjang menjadi beberapa baris maksimal `cols` karakter (putus di spasi). */
-    private fun wrapText(text: String, cols: Int): List<String> {
+    internal fun wrapText(text: String, cols: Int): List<String> {
         if (text.length <= cols) return listOf(text)
         val result = mutableListOf<String>()
         var current = ""
@@ -122,5 +124,19 @@ object ReceiptUtil {
         return " ".repeat(left) + s
     }
 
-    private fun rp(v: Long): String = "Rp$v"
+    private fun rp(v: Long): String = formatRpCompact(v)
+
+    /** Jumlah kolom per ukuran kertas yang tersimpan di pengaturan ("58mm" / "80mm"). */
+    fun colsFor(paperSize: String?): Int = if (paperSize == "80mm") 48 else 32
+
+    /** Pecah teks per baris (Enter) lalu bungkus tiap baris agar muat `cols`. Baris kosong dibuang. */
+    fun wrapLines(text: String, cols: Int): List<String> =
+        text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }.flatMap { wrapText(it, cols) }
+}
+
+/** "Rp15.000" — titik ribuan, tanpa spasi agar hemat kolom kertas thermal. */
+fun formatRpCompact(v: Long): String {
+    val neg = v < 0
+    val digits = kotlin.math.abs(v).toString().reversed().chunked(3).joinToString(".").reversed()
+    return (if (neg) "-" else "") + "Rp" + digits
 }

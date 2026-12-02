@@ -77,11 +77,12 @@ class EscPosPrinter(private val context: Context) {
         sb.write(CMD_ALIGN_CENTER)
         sb.write(CMD_BOLD_ON)
         sb.write(CMD_DOUBLE_HEIGHT)
-        sb.write(store.name + "\n")
+        // Tinggi ganda tetap selebar 1 karakter normal, jadi bungkus per `cols` penuh.
+        wrapLines(store.name, cols).forEach { sb.write(it + "\n") }
         sb.write(CMD_NORMAL_SIZE)
         sb.write(CMD_BOLD_OFF)
-        store.address?.let { sb.write(it + "\n") }
-        store.phone?.let { sb.write(it + "\n") }
+        store.address?.let { a -> wrapLines(a, cols).forEach { sb.write(it + "\n") } }
+        store.phone?.let { p -> wrapLines(p, cols).forEach { sb.write(it + "\n") } }
         sb.write(line('=', cols))
         sb.write("No: ${tx.transactionNo}\n")
         sb.write("${formatTime(tx.createdAt)}\n")
@@ -114,7 +115,8 @@ class EscPosPrinter(private val context: Context) {
         // Footer
         sb.write(line('-', cols))
         sb.write(CMD_ALIGN_CENTER)
-        store.footer?.let { sb.write(it + "\n") }
+        // Footer multi-baris: tiap baris dibungkus sesuai lebar kertas, rata tengah.
+        store.footer?.let { f -> wrapLines(f, cols).forEach { sb.write(it + "\n") } }
         sb.write("\n")
         sb.write(CMD_CUT)
 
@@ -166,7 +168,9 @@ private fun padRight(s: String, len: Int): String {
     return s.take(safeLen).padEnd(safeLen)
 }
 /** Format ringkas untuk kertas thermal (tanpa spasi agar hemat kolom). */
-private fun formatReceiptRp(v: Long): String = "Rp${v}"
+private fun formatReceiptRp(v: Long): String = formatRpCompact(v)
+private fun wrapLines(text: String, cols: Int): List<String> =
+    text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }.flatMap { wrapText(it, cols) }
 private fun formatTime(ts: Long): String {
     val d = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
     return d.format(java.util.Date(ts))

@@ -75,7 +75,7 @@ fun ExpensesScreen(navController: NavHostController) {
     val scope = rememberCoroutineScope()
     val layout = rememberAdaptiveLayout()
 
-    val expenses by repo.getExpenses().collectAsState(initial = emptyList())
+    val expenses by remember(repo) { repo.getExpenses() }.collectAsState(initial = emptyList())
     val role by session.role.collectAsState(initial = null)
     val isOwner = role == UserRole.OWNER
 

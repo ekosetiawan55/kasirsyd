@@ -347,7 +347,7 @@ fun StoreSettingsScreen(navController: NavHostController) {
                     OutlinedTextField(name, { name = it }, label = { Text("Nama Toko *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(address, { address = it }, label = { Text("Alamat") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(phone, { phone = it }, label = { Text("No HP / WA") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(footer, { footer = it }, label = { Text("Footer Struk") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(footer, { footer = it }, label = { Text("Footer Struk (Enter = baris baru)") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)
                     OutlinedTextField(ownerName, { ownerName = it }, label = { Text("Nama Owner") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 }
             },
@@ -356,7 +356,7 @@ fun StoreSettingsScreen(navController: NavHostController) {
                     scope.launch {
                         val updated = (currentStore ?: Store()).copy(
                             name = name.trim(), address = address.trim().takeIf { it.isNotBlank() },
-                            phone = phone.trim().takeIf { it.isNotBlank() }, footer = footer.trim().takeIf { it.isNotBlank() },
+                            phone = phone.trim().takeIf { it.isNotBlank() }, footer = footer.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n").takeIf { it.isNotBlank() },
                             ownerName = ownerName.trim()
                         )
                         storeRepo.updateStore(updated); currentStore = updated; showEditDialog = false

@@ -2,7 +2,10 @@ package com.poskelontong.app.ui
 
 import android.app.Application
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
@@ -24,29 +27,39 @@ class CheckoutViewModel(
     private val repo = AppModule.pos(application)
     val cart: SnapshotStateList<CartItem> = mutableStateListOf()
 
+    // State Compose (observable) yang dicerminkan ke SavedStateHandle.
+    // Sebelumnya getter langsung membaca SavedStateHandle yang BUKAN state Compose,
+    // sehingga UI tidak pernah recompose saat mengetik (input uang/diskon tidak berubah).
+    private var _search by mutableStateOf(savedStateHandle.get<String>(KEY_SEARCH) ?: "")
+    private var _tab by mutableIntStateOf(savedStateHandle.get<Int>(KEY_TAB) ?: 0)
+    private var _discount by mutableStateOf(savedStateHandle.get<String>(KEY_DISCOUNT) ?: "")
+    private var _tendered by mutableStateOf(savedStateHandle.get<String>(KEY_TENDERED) ?: "")
+    private var _category by mutableStateOf(savedStateHandle.get<String>(KEY_CATEGORY) ?: "")
+    private var _customer by mutableStateOf(savedStateHandle.get<Int>(KEY_CUSTOMER))
+
     var search: String
-        get() = savedStateHandle[KEY_SEARCH] ?: ""
-        set(value) { savedStateHandle[KEY_SEARCH] = value }
+        get() = _search
+        set(value) { _search = value; savedStateHandle[KEY_SEARCH] = value }
 
     var selectedTab: Int
-        get() = savedStateHandle[KEY_TAB] ?: 0
-        set(value) { savedStateHandle[KEY_TAB] = value }
+        get() = _tab
+        set(value) { _tab = value; savedStateHandle[KEY_TAB] = value }
 
     var discountInput: String
-        get() = savedStateHandle[KEY_DISCOUNT] ?: ""
-        set(value) { savedStateHandle[KEY_DISCOUNT] = value }
+        get() = _discount
+        set(value) { _discount = value; savedStateHandle[KEY_DISCOUNT] = value }
 
     var tenderedInput: String
-        get() = savedStateHandle[KEY_TENDERED] ?: ""
-        set(value) { savedStateHandle[KEY_TENDERED] = value }
+        get() = _tendered
+        set(value) { _tendered = value; savedStateHandle[KEY_TENDERED] = value }
 
     var selectedCategory: String
-        get() = savedStateHandle[KEY_CATEGORY] ?: ""
-        set(value) { savedStateHandle[KEY_CATEGORY] = value }
+        get() = _category
+        set(value) { _category = value; savedStateHandle[KEY_CATEGORY] = value }
 
     var customerId: Int?
-        get() = savedStateHandle[KEY_CUSTOMER]
-        set(value) { savedStateHandle[KEY_CUSTOMER] = value }
+        get() = _customer
+        set(value) { _customer = value; savedStateHandle[KEY_CUSTOMER] = value }
 
     var cashFlowInitialized = mutableStateOf(false)
 

@@ -187,7 +187,7 @@ fun Step1(
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(value = phone, onValueChange = onPhone, label = { Text("No HP / WA Toko") }, modifier = Modifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(value = footer, onValueChange = onFooter, label = { Text("Footer Struk") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = footer, onValueChange = onFooter, label = { Text("Footer Struk (Enter = baris baru)") }, modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5)
             Spacer(modifier = Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(48.dp))

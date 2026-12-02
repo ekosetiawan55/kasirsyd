@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -55,7 +60,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -98,7 +102,15 @@ data class CartItem(
     val unit: String = "pcs"
 )
 
-private val quickCashButtons = listOf(10000L, 20000L, 50000L, 100000L)
+/** Saran nominal uang diterima: pembulatan ke atas ke pecahan umum (maks. 4, tanpa duplikat). */
+private fun cashSuggestions(total: Long): List<Long> {
+    if (total <= 0) return emptyList()
+    return listOf(1000L, 5000L, 10000L, 20000L, 50000L, 100000L)
+        .map { step -> ((total + step - 1) / step) * step }
+        .filter { it > total }
+        .distinct()
+        .take(4)
+}
 private val paymentMethods = listOf(
     "CASH" to "Tunai", "QRIS" to "QRIS", "TRANSFER" to "Transfer", "BON" to "BON / Hutang"
 )
@@ -113,8 +125,8 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
     val storeRepo = remember { AppModule.store(context) }
     val scope = rememberCoroutineScope()
 
-    val products by repo.getProducts().collectAsStateWithLifecycle(initialValue = emptyList())
-    val customers by repo.getCustomers().collectAsStateWithLifecycle(initialValue = emptyList())
+    val products by remember(repo) { repo.getProducts() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val customers by remember(repo) { repo.getCustomers() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val role by session.role.collectAsStateWithLifecycle()
 
     val adaptive = rememberAdaptiveLayout()
@@ -138,10 +150,13 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
     val categories = remember(products) {
         listOf("Semua") + products.mapNotNull { it.category?.takeIf { c -> c.isNotBlank() } }.distinct().sorted()
     }
-    val filtered = products.filter { p ->
-        val matchText = search.isBlank() || p.name.contains(search, true) || (p.barcode?.contains(search, true) == true)
-        val matchCategory = category.isBlank() || category == "Semua" || p.category == category
-        matchText && matchCategory
+    val filtered = remember(products, search, category) {
+        val q = search.trim()
+        products.filter { p ->
+            val matchText = q.isEmpty() || p.name.contains(q, true) || (p.barcode?.contains(q, true) == true)
+            val matchCategory = category.isBlank() || category == "Semua" || p.category == category
+            matchText && matchCategory
+        }
     }
 
     val rawSubtotal = vm.cart.sumOf { (it.product.sellPrice * it.qty).toLong() }
@@ -228,7 +243,7 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
             total = total,
             tenderedInput = tenderedInput,
             onTendered = { raw -> tenderedInput = raw.filter { it.isDigit() }.trimStart('0') },
-            onQuickCash = { tenderedInput = parseRupiah(tenderedInput).plus(it).toString() },
+            onQuickCash = { tenderedInput = it.toString() },
             onPas = { tenderedInput = total.toString() },
             method = method,
             onMethod = { method = it },
@@ -258,7 +273,7 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+    Column(modifier = Modifier.fillMaxSize().imePadding().padding(8.dp)) {
         Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { navController.popBackStack() }) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
@@ -314,8 +329,9 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
                     if (tx.paymentMethod == "BON") Text("Pelanggan: ${tx.customerName ?: "-"}")
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = {
-                        val text = ReceiptUtil.buildReceiptText(storeInfo ?: Store(), tx, result.items)
-                        val file = ReceiptUtil.renderPng(context, text)
+                        val cols = ReceiptUtil.colsFor(settings.paperSize.value)
+                        val text = ReceiptUtil.buildReceiptText(storeInfo ?: Store(), tx, result.items, cols)
+                        val file = ReceiptUtil.renderPng(context, text, cols)
                         val uri = FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.fileprovider", file)
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "image/png"
@@ -384,17 +400,13 @@ private fun CatalogPanel(
             singleLine = true
         )
         Spacer(Modifier.height(6.dp))
-        LazyColumn(modifier = Modifier.height(if (compact) 36.dp else 40.dp)) {
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    categories.forEach { cat ->
-                        FilterChip(
-                            selected = (category.ifBlank { "Semua" }) == cat,
-                            onClick = { onCategory(cat) },
-                            label = { Text(cat, style = MaterialTheme.typography.labelSmall) }
-                        )
-                    }
-                }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(categories, key = { it }) { cat ->
+                FilterChip(
+                    selected = (category.ifBlank { "Semua" }) == cat,
+                    onClick = { onCategory(cat) },
+                    label = { Text(cat, style = MaterialTheme.typography.labelSmall) }
+                )
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -481,20 +493,34 @@ private fun CartPanel(
     compact: Boolean
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
+      Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
         Text("Keranjang (${cart.size})", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
         if (cart.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), Alignment.Center) {
                 Text("Keranjang kosong", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
-            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                items(cart, key = { it.product.id }) { item ->
+            cart.forEach { item ->
+                androidx.compose.runtime.key(item.product.id) {
                     CartRow(item, { onQtyChange(item, it) }, { onRemove(item) }, compact)
                 }
             }
         }
 
+        Text("Metode Pembayaran", style = MaterialTheme.typography.labelMedium)
+        Spacer(Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            enabledMethods.forEach { (code, label) ->
+                Button(
+                    onClick = { onMethod(code) },
+                    modifier = Modifier.weight(1f),
+                    colors = if (method == code) ButtonDefaults.buttonColors() else ButtonDefaults.outlinedButtonColors(),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp)
+                ) { Text(label, style = MaterialTheme.typography.labelSmall) }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
         OutlinedTextField(
             value = discountInput, onValueChange = onDiscount,
             label = { Text("Diskon (nominal atau 10%)") },
@@ -547,15 +573,16 @@ private fun CartPanel(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        quickCashButtons.forEach { amount ->
-                            OutlinedButton(onClick = { onQuickCash(amount) }, modifier = Modifier.weight(1f),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp)) {
-                                Text("+${amount / 1000}k", style = MaterialTheme.typography.labelSmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        OutlinedButton(onClick = onPas) { Text("Uang Pas") }
+                        cashSuggestions(total).forEach { amount ->
+                            OutlinedButton(onClick = { onQuickCash(amount) }) {
+                                Text(formatRp(amount), style = MaterialTheme.typography.labelMedium)
                             }
                         }
-                        OutlinedButton(onClick = onPas, modifier = Modifier.weight(1f),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp)) { Text("Pas") }
                     }
                     Spacer(Modifier.height(6.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -566,6 +593,8 @@ private fun CartPanel(
             }
         }
 
+      }
+        Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Subtotal", style = MaterialTheme.typography.bodyMedium)
             Text(formatRp(rawSubtotal), style = MaterialTheme.typography.bodyMedium)
@@ -582,18 +611,6 @@ private fun CartPanel(
         }
         Spacer(Modifier.height(6.dp))
 
-        Text("Metode Pembayaran", style = MaterialTheme.typography.labelMedium)
-        Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            enabledMethods.forEach { (code, label) ->
-                Button(
-                    onClick = { onMethod(code) },
-                    modifier = Modifier.weight(1f),
-                    colors = if (method == code) ButtonDefaults.buttonColors() else ButtonDefaults.outlinedButtonColors(),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp)
-                ) { Text(label, style = MaterialTheme.typography.labelSmall) }
-            }
-        }
         Spacer(Modifier.height(8.dp))
         Button(
             onClick = { onCheckout(method) },
@@ -627,8 +644,12 @@ fun CartRow(item: CartItem, onQtyChange: (Double) -> Unit, onRemove: () -> Unit,
             singleLine = true, keyboardOptions = DecimalKeyboard,
             modifier = modifier
                 .bringIntoViewRequester(bringIntoViewRequester)
-                .onFocusEvent { if (it.isFocused) scope.launch { bringIntoViewRequester.bringIntoView() } }
-                .focusTarget(),
+                .onFocusEvent {
+                    if (it.isFocused) scope.launch {
+                        kotlinx.coroutines.delay(350) // tunggu keyboard muncul & layout selesai
+                        bringIntoViewRequester.bringIntoView()
+                    }
+                },
             textStyle = androidx.compose.ui.text.TextStyle(textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         )
     }

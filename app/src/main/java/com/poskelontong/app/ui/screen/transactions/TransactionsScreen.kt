@@ -164,8 +164,9 @@ fun TransactionsScreen(navController: NavHostController) {
     fun shareReceipt(tx: Transaction, items: List<TransactionItem>) {
         scope.launch {
             try {
-                val text = ReceiptUtil.buildReceiptText(store ?: Store(), tx, items)
-                val file = withContext(Dispatchers.IO) { ReceiptUtil.renderPng(context, text) }
+                val cols = ReceiptUtil.colsFor(AppModule.settings(context).paperSize.value)
+                val text = ReceiptUtil.buildReceiptText(store ?: Store(), tx, items, cols)
+                val file = withContext(Dispatchers.IO) { ReceiptUtil.renderPng(context, text, cols) }
                 val uri = FileProvider.getUriForFile(
                     context,
                     "${BuildConfig.APPLICATION_ID}.fileprovider",

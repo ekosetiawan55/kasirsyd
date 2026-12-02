@@ -92,7 +92,7 @@ fun ProductsScreen(navController: NavHostController) {
     val scope = rememberCoroutineScope()
     val layout = rememberAdaptiveLayout()
 
-    val products by repo.getProducts().collectAsStateWithLifecycle(initialValue = emptyList())
+    val products by remember(repo) { repo.getProducts() }.collectAsStateWithLifecycle(initialValue = emptyList())
     val role by session.role.collectAsStateWithLifecycle()
     val isOwner = role == UserRole.OWNER
 

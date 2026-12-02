@@ -67,8 +67,8 @@ fun ReportsScreen(navController: NavHostController) {
         }
     }
     val transactions by txFlow.collectAsStateWithLifecycle(initialValue = emptyList())
-    val expenses by repo.getExpenses().collectAsStateWithLifecycle(initialValue = emptyList())
-    val customers by repo.getCustomers().collectAsStateWithLifecycle(initialValue = emptyList())
+    val expenses by remember(repo) { repo.getExpenses() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val customers by remember(repo) { repo.getCustomers() }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     var period by remember { mutableStateOf("today") }
     var customStart by remember { mutableStateOf("") }

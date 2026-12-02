@@ -99,11 +99,11 @@ fun DashboardOwnerScreen(navController: NavHostController) {
 
     var store by remember { mutableStateOf<Store?>(null) }
     var stats by remember { mutableStateOf(DashboardStats()) }
-    val transactions by repo.getTransactions().collectAsStateWithLifecycle(initialValue = emptyList())
-    val expenses by repo.getExpenses().collectAsStateWithLifecycle(initialValue = emptyList())
-    val products by repo.getProducts().collectAsStateWithLifecycle(initialValue = emptyList())
-    val customers by repo.getCustomers().collectAsStateWithLifecycle(initialValue = emptyList())
-    val sessions by repo.getCashSessions().collectAsStateWithLifecycle(initialValue = emptyList())
+    val transactions by remember(repo) { repo.getTransactions() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val expenses by remember(repo) { repo.getExpenses() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val products by remember(repo) { repo.getProducts() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val customers by remember(repo) { repo.getCustomers() }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val sessions by remember(repo) { repo.getCashSessions() }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val startOfDay = remember {
         Calendar.getInstance().apply {
