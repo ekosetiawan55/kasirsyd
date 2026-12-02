@@ -1,0 +1,185 @@
+{
+  "total_count": 1,
+  "jobs": [
+    {
+      "id": 143232430427,
+      "run_id": 46814440613,
+      "workflow_name": "Build & Validate Android POS",
+      "head_branch": "master",
+      "run_url": "https://api.github.com/repos/Syuhadak27/kasir/actions/runs/46814440613",
+      "run_attempt": 1,
+      "node_id": "CR_kwDORS2M4s8AAAAhWVFxWw",
+      "head_sha": "090d646c69fb70c1e28fc78c95dacfa0628e014e",
+      "url": "https://api.github.com/repos/Syuhadak27/kasir/actions/jobs/143232430427",
+      "html_url": "https://github.com/Syuhadak27/kasir/actions/runs/46814440613/job/143232430427",
+      "status": "completed",
+      "conclusion": "failure",
+      "created_at": "2026-12-02T05:04:40Z",
+      "started_at": "2026-12-02T05:04:42Z",
+      "completed_at": "2026-12-02T05:06:54Z",
+      "name": "build",
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1,
+          "started_at": "2026-12-02T05:04:42Z",
+          "completed_at": "2026-12-02T05:04:45Z"
+        },
+        {
+          "name": "Checkout",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2,
+          "started_at": "2026-12-02T05:04:45Z",
+          "completed_at": "2026-12-02T05:04:46Z"
+        },
+        {
+          "name": "Setup JDK 17",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3,
+          "started_at": "2026-12-02T05:04:46Z",
+          "completed_at": "2026-12-02T05:04:46Z"
+        },
+        {
+          "name": "Setup Android SDK 34",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4,
+          "started_at": "2026-12-02T05:04:46Z",
+          "completed_at": "2026-12-02T05:04:54Z"
+        },
+        {
+          "name": "Grant execute permission for gradlew",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5,
+          "started_at": "2026-12-02T05:04:54Z",
+          "completed_at": "2026-12-02T05:04:54Z"
+        },
+        {
+          "name": "Cache Gradle",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6,
+          "started_at": "2026-12-02T05:04:54Z",
+          "completed_at": "2026-12-02T05:04:55Z"
+        },
+        {
+          "name": "Compile Kotlin (cepat, gagal lebih awal)",
+          "status": "completed",
+          "conclusion": "failure",
+          "number": 7,
+          "started_at": "2026-12-02T05:04:55Z",
+          "completed_at": "2026-12-02T05:06:47Z"
+        },
+        {
+          "name": "Unit tests",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 8,
+          "started_at": "2026-12-02T05:06:47Z",
+          "completed_at": "2026-12-02T05:06:47Z"
+        },
+        {
+          "name": "Android lint",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 9,
+          "started_at": "2026-12-02T05:06:47Z",
+          "completed_at": "2026-12-02T05:06:47Z"
+        },
+        {
+          "name": "Build debug APK",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 10,
+          "started_at": "2026-12-02T05:06:47Z",
+          "completed_at": "2026-12-02T05:06:47Z"
+        },
+        {
+          "name": "Build signed release APK",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 11,
+          "started_at": "2026-12-02T05:06:47Z",
+          "completed_at": "2026-12-02T05:06:47Z"
+        },
+        {
+          "name": "Upload debug APK",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 12,
+          "started_at": "2026-12-02T05:06:47Z",
+          "completed_at": "2026-12-02T05:06:47Z"
+        },
+        {
+          "name": "Upload release APK",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 13,
+          "started_at": "2026-12-02T05:06:47Z",
+          "completed_at": "2026-12-02T05:06:47Z"
+        },
+        {
+          "name": "Upload lint report",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 14,
+          "started_at": "2026-12-02T05:06:47Z",
+          "completed_at": "2026-12-02T05:06:47Z"
+        },
+        {
+          "name": "Create GitHub Release",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 15,
+          "started_at": "2026-12-02T05:06:47Z",
+          "completed_at": "2026-12-02T05:06:47Z"
+        },
+        {
+          "name": "Post Cache Gradle",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 28,
+          "started_at": "2026-12-02T05:06:47Z",
+          "completed_at": "2026-12-02T05:06:51Z"
+        },
+        {
+          "name": "Post Setup JDK 17",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 29,
+          "started_at": "2026-12-02T05:06:51Z",
+          "completed_at": "2026-12-02T05:06:51Z"
+        },
+        {
+          "name": "Post Checkout",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 30,
+          "started_at": "2026-12-02T05:06:51Z",
+          "completed_at": "2026-12-02T05:06:51Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 31,
+          "started_at": "2026-12-02T05:06:51Z",
+          "completed_at": "2026-12-02T05:06:51Z"
+        }
+      ],
+      "check_run_url": "https://api.github.com/repos/Syuhadak27/kasir/check-runs/143232430427",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_id": 1000003299,
+      "runner_name": "GitHub Actions 1000003299",
+      "runner_group_id": 0,
+      "runner_group_name": "GitHub Actions"
+    }
+  ]
+}

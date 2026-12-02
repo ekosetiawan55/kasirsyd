@@ -1,14 +1,15 @@
 package com.poskelontong.app.ui.util
 
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.toDp
 
 /**
  * Klasifikasi ruang aplikasi yang sebenarnya (bukan jenis perangkat).
@@ -31,15 +32,18 @@ data class AdaptiveLayout(
     val isExpanded get() = width.isExpanded
 }
 
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
 fun rememberAdaptiveLayout(): AdaptiveLayout {
     // LocalWindowInfo mengikuti ukuran kontainer jendela (termasuk multi-window).
     val containerSize = LocalWindowInfo.current.containerSize
     val density = LocalDensity.current
-    val sizeClass = remember(containerSize) {
-        WindowSizeClass.calculateFromSize(
-            DpSize(containerSize.width.toDp(), containerSize.height.toDp())
-        )
+    val sizeClass = remember(containerSize, density) {
+        with(density) {
+            WindowSizeClass.calculateFromSize(
+                DpSize(containerSize.width.toDp(), containerSize.height.toDp())
+            )
+        }
     }
     return remember(sizeClass) {
         val width = when (sizeClass.widthSizeClass) {
