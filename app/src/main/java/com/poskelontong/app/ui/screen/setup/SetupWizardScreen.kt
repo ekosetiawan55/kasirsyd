@@ -142,12 +142,22 @@ fun SetupWizardScreen(navController: NavHostController) {
                                     address = storeAddress,
                                     phone = storePhone,
                                     footer = storeFooter,
+                                    logoPath = if (logoPicked) "picked" else null,
+                                    qrisImagePath = if (qrisPicked) "picked" else null,
                                     ownerName = ownerName,
                                     pinOwner = pinOwner,
                                     pinCashier = if (pinCashier.isNotBlank()) pinCashier else "0000",
                                     createdAt = System.currentTimeMillis()
                                 )
                             )
+                            // Simpan konfigurasi wizard yang sebelumnya hanya berupa flag UI.
+                            val prefs = AppModule.settings(context)
+                            prefs.cashEnabled = cashEnabled
+                            prefs.qrisEnabled = qrisEnabled
+                            prefs.transferEnabled = transferEnabled
+                            prefs.qrisOwnerName = qrisOwnerName
+                            prefs.setPaperSize(paperSize)
+                            prefs.saveBanks(banks.map { Bank(it.name, it.accountNo, it.accountName) })
                             navController.navigate("pin") { popUpTo("setup") { inclusive = true } }
                         }
                     },
