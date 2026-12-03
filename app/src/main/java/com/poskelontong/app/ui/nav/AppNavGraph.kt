@@ -1,10 +1,16 @@
 package com.poskelontong.app.ui.nav
 
+import androidx.compose.foundation.Column
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Assessment
@@ -17,16 +23,18 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -201,14 +209,50 @@ private fun Shell(
 ) {
     if (sideNavigation) {
         Row(modifier = Modifier.fillMaxSize()) {
-            NavigationRail {
+            // Navigasi di kiri (landscape / lebar). Di-wrap dalam Column yang
+            // bisa di-scroll agar tombol paling bawah (mis. "Pengaturan") tidak
+            // terpotong ketika layar landskap dengan tinggi terbatas.
+            Column(
+                modifier = Modifier
+                    .width(80.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = 16.dp, bottom = 16.dp)
+            ) {
                 destinations.forEach { dest ->
-                    NavigationRailItem(
-                        selected = currentRoute == dest.route,
-                        onClick = { navController.navigate(dest.route) { launchSingleTop = true } },
-                        icon = { Icon(dest.icon, null) },
-                        label = { Text(dest.label) }
-                    )
+                    val isSelected = currentRoute == dest.route
+                    val cs = MaterialTheme.colorScheme
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .clickable(
+                                enabled = true,
+                                onClick = {
+                                    navController.navigate(dest.route) { launchSingleTop = true }
+                                }
+                            )
+                            .background(
+                                if (isSelected) cs.primaryContainer else Color.Transparent,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = dest.icon,
+                                contentDescription = null,
+                                tint = if (isSelected) cs.onPrimaryContainer else cs.onSurfaceVariant
+                            )
+                            Text(
+                                text = dest.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isSelected) cs.onPrimaryContainer else cs.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
             androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { content() }
