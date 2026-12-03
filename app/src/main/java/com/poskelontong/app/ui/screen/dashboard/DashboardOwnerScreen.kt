@@ -1,6 +1,7 @@
 package com.poskelontong.app.ui.screen.dashboard
 
 import android.content.Intent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -59,8 +65,10 @@ import com.poskelontong.app.data.local.entity.Transaction
 import com.poskelontong.app.data.repository.PosRepository
 import com.poskelontong.app.data.repository.TopProduct
 import com.poskelontong.app.di.AppModule
+import com.poskelontong.app.ui.components.MoneyText
 import com.poskelontong.app.ui.nav.NavRoute
 import com.poskelontong.app.ui.theme.GlassCard
+import com.poskelontong.app.ui.theme.KasirStatus
 import com.poskelontong.app.ui.util.PdfExporter
 import com.poskelontong.app.ui.util.formatDate
 import com.poskelontong.app.ui.util.formatRp
@@ -68,6 +76,8 @@ import com.poskelontong.app.ui.util.formatQty
 import com.poskelontong.app.ui.util.rememberAdaptiveLayout
 import kotlinx.coroutines.launch
 import java.util.Calendar
+
+private const val DAY_MS = 24L * 60L * 60L * 1000L
 
 private data class NavItem(val title: String, val icon: ImageVector, val route: String)
 private data class CashFlow(val id: Long, val title: String, val subtitle: String, val amount: Long, val isIncome: Boolean)
@@ -116,6 +126,21 @@ fun DashboardOwnerScreen(navController: NavHostController) {
     val openSession: CashSession? = sessions.firstOrNull { it.status == "OPEN" }
     val lowStock = products.filter { it.stock <= it.minStock }
     val totalDebt = customers.sumOf { it.debt }
+    val weekRevenue = remember(transactions, startOfDay) {
+        (6 downTo 0).map { offset ->
+            val start = startOfDay - offset * DAY_MS
+            val end = start + DAY_MS
+            transactions.filter { it.status == "COMPLETED" && it.createdAt >= start && it.createdAt < end }
+                .sumOf { it.total }
+        }
+    }
+    val yesterdayRevenue = weekRevenue.getOrNull(5) ?: 0L
+    val dayDeltaPercent = if (yesterdayRevenue > 0) {
+        ((totalToday - yesterdayRevenue) * 100.0 / yesterdayRevenue).toInt()
+    } else {
+        0
+    }
+    val hasYesterday = yesterdayRevenue > 0
 
     LaunchedEffect(transactions, expenses) {
         val cost = repo.totalCostRange(startOfDay, System.currentTimeMillis())
@@ -180,6 +205,76 @@ fun DashboardOwnerScreen(navController: NavHostController) {
                         session.logout()
                         navController.navigate(NavRoute.pin) { popUpTo(NavRoute.dashboard) { inclusive = true } }
                     }) { Icon(Icons.Default.Lock, "Kunci Layar", tint = MaterialTheme.colorScheme.primary) }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Omzet 7 Hari",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            MoneyText(
+                                amount = weekRevenue.sum(),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                mono = true
+                            )
+                        }
+                        if (hasYesterday) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    if (dayDeltaPercent >= 0) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = if (dayDeltaPercent >= 0) KasirStatus.success else MaterialTheme.colorScheme.error
+                                )
+                                Text(
+                                    "${if (dayDeltaPercent >= 0) "+" else ""}$dayDeltaPercent%",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (dayDeltaPercent >= 0) KasirStatus.success else MaterialTheme.colorScheme.error
+                                )
+                            }
+                        } else {
+                            Text(
+                                "Belum ada pembanding",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    SalesSparkline(
+                        values = weekRevenue,
+                        modifier = Modifier.fillMaxWidth().height(62.dp)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        weekRevenue.indices.forEach { index ->
+                            Text(
+                                formatDate(startOfDay - (6 - index) * DAY_MS, "EEE"),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { navController.navigate(NavRoute.cashier) }, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.PointOfSale, null, Modifier.size(18.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text("Buka Kasir")
+                        }
+                        OutlinedButton(onClick = { navController.navigate(NavRoute.transactions) }, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.ReceiptLong, null, Modifier.size(18.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text("Riwayat")
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -301,6 +396,46 @@ private fun MenuGrid(menus: List<NavItem>, navController: NavHostController, col
 }
 
 @Composable
+private fun SalesSparkline(values: List<Long>, modifier: Modifier = Modifier) {
+    val lineColor = MaterialTheme.colorScheme.primary
+    val fillColor = lineColor.copy(alpha = 0.14f)
+    Canvas(modifier) {
+        if (values.size < 2) return@Canvas
+        val maxValue = values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
+        val stepX = size.width / (values.size - 1)
+        val topPadding = size.height * 0.08f
+        val usableHeight = size.height - topPadding
+        val points = values.mapIndexed { index, value ->
+            Offset(
+                x = index * stepX,
+                y = topPadding + usableHeight - (value.toFloat() / maxValue) * usableHeight
+            )
+        }
+        val path = Path().apply {
+            moveTo(points.first().x, points.first().y)
+            points.drop(1).forEach { lineTo(it.x, it.y) }
+        }
+        val fillPath = Path().apply {
+            addPath(path)
+            lineTo(points.last().x, size.height)
+            lineTo(points.first().x, size.height)
+            close()
+        }
+        drawPath(fillPath, fillColor)
+        drawPath(
+            path,
+            lineColor,
+            style = Stroke(
+                width = 2.5.dp.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+        )
+        drawCircle(lineColor, radius = 3.5.dp.toPx(), center = points.last())
+    }
+}
+
+@Composable
 private fun InfoPanels(
     lowStock: List<Product>,
     topProducts: List<TopProduct>,
@@ -310,11 +445,11 @@ private fun InfoPanels(
     if (lowStock.isNotEmpty()) {
         GlassCard(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             Column(Modifier.padding(12.dp)) {
-                Text("Stok Menipis (${lowStock.size})", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+                Text("Stok Menipis (${lowStock.size})", style = MaterialTheme.typography.titleSmall, color = KasirStatus.warning)
                 lowStock.take(4).forEach { p ->
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(p.name, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        Text("${formatQty(p.stock.toDouble())} ${p.unit}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        Text("${formatQty(p.stock.toDouble())} ${p.unit}", style = MaterialTheme.typography.bodySmall, color = KasirStatus.warning)
                     }
                 }
             }
@@ -343,7 +478,7 @@ private fun InfoPanels(
             Text(
                 if (openSession != null) "AKTIF sejak ${formatDate(openSession.openedAt)}" else "Belum ada sesi dibuka",
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (openSession != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (openSession != null) KasirStatus.success else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

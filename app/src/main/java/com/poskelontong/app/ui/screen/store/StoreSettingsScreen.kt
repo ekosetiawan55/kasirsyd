@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -24,6 +25,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -197,19 +199,28 @@ fun StoreSettingsScreen(navController: NavHostController) {
                 Text("Gaya", style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(4.dp))
-                SimpleSegmentedButtons(
-                    options = listOf(
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
                         ThemeStyle.BAKERY.name to "Bakery",
-                        ThemeStyle.GRADIENT_GLASS.name to "Gradient Glass"
-                    ),
-                    selected = themeSettings.style.name,
-                    onSelectedChange = { value ->
-                        runCatching { ThemeStyle.valueOf(value) }
-                            .getOrNull()
-                            ?.let { ThemeController.setStyle(context, it) }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                        ThemeStyle.GRADIENT_GLASS.name to "Glass",
+                        ThemeStyle.MIDNIGHT_GLASS.name to "Midnight",
+                        ThemeStyle.WARM_PAPER.name to "Warm Paper",
+                        ThemeStyle.NEON_KASIR.name to "Neon"
+                    ).forEach { (value, label) ->
+                        FilterChip(
+                            selected = themeSettings.style.name == value,
+                            onClick = {
+                                runCatching { ThemeStyle.valueOf(value) }
+                                    .getOrNull()
+                                    ?.let { ThemeController.setStyle(context, it) }
+                            },
+                            label = { Text(label) }
+                        )
+                    }
+                }
 
                 Spacer(Modifier.height(12.dp))
 

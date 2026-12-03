@@ -10,7 +10,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Gaya tampilan aplikasi. Bakery adalah tema lama (default). */
-enum class ThemeStyle { BAKERY, GRADIENT_GLASS }
+enum class ThemeStyle {
+    BAKERY,
+    GRADIENT_GLASS,
+    MIDNIGHT_GLASS,
+    WARM_PAPER,
+    NEON_KASIR
+}
 
 /** Mode warna: mengikuti sistem atau dipaksa terang/gelap. */
 enum class ThemeMode { LIGHT, DARK, SYSTEM }

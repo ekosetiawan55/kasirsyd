@@ -15,7 +15,7 @@ import com.poskelontong.app.ui.nav.AppNavGraph
 import com.poskelontong.app.ui.theme.PosKelontongTheme
 import com.poskelontong.app.ui.theme.ThemeController
 import com.poskelontong.app.ui.theme.ThemeMode
-import com.poskelontong.app.ui.theme.ThemeStyle
+import com.poskelontong.app.ui.theme.isGlassStyle
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
             PosKelontongTheme(darkTheme = darkTheme, style = themeSettings.style) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = if (themeSettings.style == ThemeStyle.GRADIENT_GLASS) {
+                    color = if (themeSettings.style.isGlassStyle) {
                         Color.Transparent
                     } else {
                         MaterialTheme.colorScheme.background

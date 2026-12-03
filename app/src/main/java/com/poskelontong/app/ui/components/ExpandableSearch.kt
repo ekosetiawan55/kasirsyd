@@ -1,6 +1,8 @@
 package com.poskelontong.app.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import com.poskelontong.app.ui.theme.rememberReducedMotion
 import kotlinx.coroutines.delay
 
 /**
@@ -43,6 +46,9 @@ fun ExpandableSearchField(
     var expanded by rememberSaveable { mutableStateOf(startExpanded || query.isNotBlank()) }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val reducedMotion = rememberReducedMotion()
+    val enter = if (reducedMotion) EnterTransition.None else fadeIn() + expandHorizontally()
+    val exit = if (reducedMotion) ExitTransition.None else fadeOut() + shrinkHorizontally()
 
     // Hasil scan barcode / pencarian dari luar otomatis membuka kolom.
     LaunchedEffect(query) {
@@ -51,7 +57,7 @@ fun ExpandableSearchField(
 
     LaunchedEffect(expanded) {
         if (expanded) {
-            delay(120)
+            if (!reducedMotion) delay(120)
             runCatching { focusRequester.requestFocus() }
         } else {
             keyboard?.hide()
@@ -64,8 +70,8 @@ fun ExpandableSearchField(
     ) {
         AnimatedVisibility(
             visible = !expanded,
-            enter = fadeIn() + expandHorizontally(),
-            exit = fadeOut() + shrinkHorizontally()
+            enter = enter,
+            exit = exit
         ) {
             IconButton(onClick = { expanded = true }) {
                 Icon(Icons.Default.Search, contentDescription = "Buka pencarian")
@@ -74,8 +80,8 @@ fun ExpandableSearchField(
 
         AnimatedVisibility(
             visible = expanded,
-            enter = fadeIn() + expandHorizontally(),
-            exit = fadeOut() + shrinkHorizontally()
+            enter = enter,
+            exit = exit
         ) {
             OutlinedTextField(
                 value = query,

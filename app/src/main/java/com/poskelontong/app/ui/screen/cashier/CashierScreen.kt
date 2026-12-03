@@ -29,6 +29,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Print
@@ -46,6 +47,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -61,8 +63,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusEvent
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,8 +88,10 @@ import com.poskelontong.app.data.repository.PosResult
 import com.poskelontong.app.di.AppModule
 import com.poskelontong.app.ui.CheckoutViewModel
 import com.poskelontong.app.ui.components.ExpandableSearchField
+import com.poskelontong.app.ui.components.ReceiptPreview
 import com.poskelontong.app.ui.nav.NavRoute
 import com.poskelontong.app.ui.theme.GlassCard
+import com.poskelontong.app.ui.theme.KasirStatus
 import com.poskelontong.app.ui.util.DecimalKeyboard
 import com.poskelontong.app.ui.util.NumericKeyboard
 import com.poskelontong.app.ui.util.ReceiptUtil
@@ -121,6 +127,7 @@ private val paymentMethods = listOf(
 @Composable
 fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     val repo = remember { AppModule.pos(context) }
     val settings = remember { AppModule.settings(context) }
     val session = remember { AppModule.session(context) }
@@ -211,6 +218,7 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
             isProcessing = false
             when (result) {
                 is PosResult.Success -> {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     storeInfo = storeRepo.getStore()
                     // Simpan transaksi pending ke ViewModel, jangan clear keranjang dulu.
                     vm.stageTransaction(result.data)
@@ -342,7 +350,13 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
                 // Jangan hapus pendingTransaksi saat dialog ditutup; biarkan pengguna kembali ke review.
                 success = null
             },
-            title = { Text("Review Transaksi") },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.CheckCircle, null, tint = KasirStatus.success)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Review Transaksi")
+                }
+            },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text("No: ${tx.transactionNo}")
@@ -355,16 +369,8 @@ fun CashierScreen(navController: NavHostController, vm: CheckoutViewModel) {
                     if (tx.paymentMethod == "BON") Text("Pelanggan: ${tx.customerName ?: "-"}")
                     Spacer(Modifier.height(8.dp))
                     Text("Preview Nota (${settings.paperSize.value})", style = MaterialTheme.typography.labelMedium)
-                    Spacer(Modifier.height(4.dp))
-                    GlassCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                text = receiptText,
-                                fontFamily = FontFamily.Monospace,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
+                    Spacer(Modifier.height(6.dp))
+                    ReceiptPreview(store = storeInfo, tx = tx, items = result.items)
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(onClick = {
                         val file = ReceiptUtil.renderPng(context, receiptText, cols, storeInfo?.logoPath)
@@ -637,9 +643,22 @@ private fun CartPanel(
         }
 
         if (method == "CASH") {
+            val tenderedValue = parseRupiah(tenderedInput).takeIf { it > 0 } ?: total
             GlassCard(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                Column(Modifier.padding(10.dp)) {
-                    Text("Uang Diterima", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.padding(12.dp)) {
+                    Text(
+                        "UANG DITERIMA",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        formatRp(tenderedValue),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.height(6.dp))
                     OutlinedTextField(
                         value = tenderedInput, onValueChange = onTendered,
                         label = { Text("Nominal (Rp)") }, singleLine = true,
@@ -658,10 +677,26 @@ private fun CartPanel(
                             }
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Kembalian", style = MaterialTheme.typography.bodyMedium)
-                        Text(formatRp(change), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Kembalian", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                formatRp(change),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
@@ -681,7 +716,13 @@ private fun CartPanel(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("TOTAL", style = MaterialTheme.typography.headlineSmall)
-            Text(formatRp(total), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+            Text(
+                formatRp(total),
+                style = MaterialTheme.typography.headlineSmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1
+            )
         }
         Spacer(Modifier.height(6.dp))
 

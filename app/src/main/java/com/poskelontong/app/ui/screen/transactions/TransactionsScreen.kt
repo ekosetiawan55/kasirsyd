@@ -34,6 +34,7 @@ import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.theme.SimpleSegmentedButtons
 import com.poskelontong.app.ui.util.ReceiptUtil
 import com.poskelontong.app.ui.components.ExpandableSearchField
+import com.poskelontong.app.ui.components.ReceiptPreview
 import com.poskelontong.app.ui.util.formatDate
 import com.poskelontong.app.ui.util.formatDateDigits
 import com.poskelontong.app.ui.util.formatQty
@@ -68,6 +69,7 @@ fun TransactionsScreen(navController: NavHostController) {
     val storeRepo = remember { AppModule.store(context) }
     val scope = rememberCoroutineScope()
     val adaptive = rememberAdaptiveLayout()
+    val detailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
 
     var loadError by remember { mutableStateOf("") }
     val txFlow = remember {
@@ -418,6 +420,7 @@ fun TransactionsScreen(navController: NavHostController) {
                             TransactionDetail(
                                 tx = selectedTx,
                                 items = selectedItems,
+                                store = store,
                                 isOwner = isOwner,
                                 actionError = actionError,
                                 isCancelling = isCancelling,
@@ -439,35 +442,50 @@ fun TransactionsScreen(navController: NavHostController) {
                     )
                 }
                 if (selectedTx != null && !showCancelDialog) {
-                    AlertDialog(
+                    ModalBottomSheet(
                         onDismissRequest = { selectedId = null; detailError = "" },
-                        title = { Text("Detail Transaksi") },
-                        text = {
-                            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                                if (detailError.isNotBlank()) {
-                                    Text(
-                                        detailError,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.error
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                }
-                                TransactionDetail(
-                                    tx = selectedTx,
-                                    items = selectedItems,
-                                    isOwner = isOwner,
-                                    actionError = actionError,
-                                    isCancelling = isCancelling,
-                                    onPrint = { reprint(selectedTx) },
-                                    onShare = { shareReceipt(selectedTx, selectedItems) },
-                                    onCancel = { cancelReason = ""; actionError = ""; showCancelDialog = true }
+                        sheetState = detailSheetState
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp)
+                                .padding(bottom = 24.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Detail Transaksi",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                IconButton(onClick = { selectedId = null; detailError = "" }) {
+                                    Icon(Icons.Default.Close, contentDescription = "Tutup")
+                                }
                             }
-                        },
-                        confirmButton = {
-                            TextButton(onClick = { selectedId = null; detailError = "" }) { Text("Tutup") }
+                            if (detailError.isNotBlank()) {
+                                Text(
+                                    detailError,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                Spacer(Modifier.height(6.dp))
+                            }
+                            TransactionDetail(
+                                tx = selectedTx,
+                                items = selectedItems,
+                                store = store,
+                                isOwner = isOwner,
+                                actionError = actionError,
+                                isCancelling = isCancelling,
+                                onPrint = { reprint(selectedTx) },
+                                onShare = { shareReceipt(selectedTx, selectedItems) },
+                                onCancel = { cancelReason = ""; actionError = ""; showCancelDialog = true }
+                            )
                         }
-                    )
+                    }
                 }
             }
         }
@@ -592,6 +610,7 @@ private fun TransactionList(
 private fun TransactionDetail(
     tx: Transaction,
     items: List<TransactionItem>,
+    store: Store?,
     isOwner: Boolean,
     actionError: String,
     isCancelling: Boolean,
@@ -599,8 +618,9 @@ private fun TransactionDetail(
     onShare: () -> Unit,
     onCancel: () -> Unit
 ) {
+    var receiptExpanded by remember(tx.id) { mutableStateOf(false) }
     // Tidak menambahkan verticalScroll di sini: pemanggil yang mengatur area scroll.
-    // Nested verticalScroll di dalam AlertDialog memicu crash pada beberapa perangkat.
+    // Nested verticalScroll di dalam dialog/sheet memicu crash pada beberapa perangkat.
     Column(modifier = Modifier.fillMaxWidth().padding(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -691,6 +711,13 @@ private fun TransactionDetail(
                 Spacer(Modifier.width(4.dp))
                 Text("Bagikan Nota", style = MaterialTheme.typography.labelSmall)
             }
+        }
+        TextButton(onClick = { receiptExpanded = !receiptExpanded }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (receiptExpanded) "Sembunyikan Pratinjau Nota" else "Lihat Pratinjau Nota")
+        }
+        if (receiptExpanded) {
+            ReceiptPreview(store = store, tx = tx, items = items)
+            Spacer(Modifier.height(6.dp))
         }
         if (isOwner && tx.status == "COMPLETED") {
             Spacer(Modifier.height(6.dp))

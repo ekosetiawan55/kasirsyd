@@ -53,11 +53,17 @@ val LocalThemeStyle = compositionLocalOf { ThemeStyle.BAKERY }
 /** Status dark aktif (sudah termasuk resolusi mode SYSTEM). */
 val LocalAppDarkTheme = compositionLocalOf { false }
 
+/** Preset yang memakai bahasa visual kaca/gradien. */
+val ThemeStyle.isGlassStyle: Boolean
+    get() = this == ThemeStyle.GRADIENT_GLASS ||
+        this == ThemeStyle.MIDNIGHT_GLASS ||
+        this == ThemeStyle.NEON_KASIR
+
 /**
  * Tema utama aplikasi.
  * Default TERANG dengan gaya Bakery (tema lama tetap dipertahankan).
- * Parameter [style] memilih Bakery atau Gradient Glass; [darkTheme] sudah
- * termasuk resolusi mode SYSTEM dari ThemeController.
+ * Parameter [style] memilih preset Bakery, Gradient Glass, atau preset premium
+ * lain; [darkTheme] sudah termasuk resolusi mode SYSTEM dari ThemeController.
  * Semua warna berasal dari MaterialTheme.colorScheme agar teks tetap kontras.
  */
 @Composable
@@ -71,6 +77,12 @@ fun PosKelontongTheme(
             if (darkTheme) bakeryDarkColorScheme() else bakeryLightColorScheme()
         ThemeStyle.GRADIENT_GLASS ->
             if (darkTheme) gradientGlassDarkColorScheme() else gradientGlassLightColorScheme()
+        ThemeStyle.MIDNIGHT_GLASS ->
+            if (darkTheme) midnightGlassDarkColorScheme() else midnightGlassLightColorScheme()
+        ThemeStyle.WARM_PAPER ->
+            if (darkTheme) warmPaperDarkColorScheme() else warmPaperLightColorScheme()
+        ThemeStyle.NEON_KASIR ->
+            if (darkTheme) neonKasirDarkColorScheme() else neonKasirLightColorScheme()
     }
 
     CompositionLocalProvider(
@@ -80,9 +92,9 @@ fun PosKelontongTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = AppTypography,
-            shapes = if (style == ThemeStyle.GRADIENT_GLASS) GradientGlassShapes else AppShapes
+            shapes = if (style.isGlassStyle) GradientGlassShapes else AppShapes
         ) {
-            if (style == ThemeStyle.GRADIENT_GLASS) {
+            if (style.isGlassStyle) {
                 GradientGlassBackdrop(content = content)
             } else {
                 content()
@@ -102,7 +114,7 @@ fun GlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    if (LocalThemeStyle.current == ThemeStyle.GRADIENT_GLASS) {
+    if (LocalThemeStyle.current.isGlassStyle) {
         GradientGlassPanel(modifier = modifier, onClick = onClick, content = content)
         return
     }
@@ -139,7 +151,7 @@ fun GlassSurfaceContainer(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    if (LocalThemeStyle.current == ThemeStyle.GRADIENT_GLASS) {
+    if (LocalThemeStyle.current.isGlassStyle) {
         GradientGlassPanel(modifier = modifier) { content() }
         return
     }
