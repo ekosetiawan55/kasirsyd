@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">POS Kelontong</string>
+    <string name="app_name">POS Kelontong Dev</string>
     <string name="splash_tagline">Sistem Kasir Toko</string>
     <string name="license_title">Aktivasi Lisensi</string>
     <string name="license_hint">POS-XXXX-XXXX-XXXX</string>

@@ -12,7 +12,9 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.poskelontong.app"
+        // Varian dev: applicationId dibedakan agar APK dev bisa terpasang
+        // berdampingan dengan versi produksi yang sudah ada di perangkat.
+        applicationId = "com.poskelontong.app.dev"
         minSdk = 24
         targetSdk = 34
         versionCode = 21
