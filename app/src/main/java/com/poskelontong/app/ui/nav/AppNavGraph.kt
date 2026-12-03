@@ -1,16 +1,20 @@
 package com.poskelontong.app.ui.nav
 
-import androidx.compose.foundation.Column
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.verticalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Assessment
@@ -21,11 +25,11 @@ import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -62,6 +66,7 @@ import com.poskelontong.app.ui.screen.store.StoreSettingsScreen
 import com.poskelontong.app.ui.screen.sync.GoogleSyncScreen
 import com.poskelontong.app.ui.screen.transactions.TransactionsScreen
 import com.poskelontong.app.ui.util.rememberAdaptiveLayout
+import androidx.compose.ui.unit.dp
 
 object NavRoute {
     const val splash = "splash"
@@ -104,7 +109,7 @@ private val cashierDestinations = listOf(
 
 @Composable
 fun AppNavGraph() {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val navController = rememberNavController()
     val session = remember { AppModule.session(context) }
     val role by session.role.collectAsStateWithLifecycle()
@@ -209,18 +214,16 @@ private fun Shell(
 ) {
     if (sideNavigation) {
         Row(modifier = Modifier.fillMaxSize()) {
-            // Navigasi di kiri (landscape / lebar). Di-wrap dalam Column yang
-            // bisa di-scroll agar tombol paling bawah (mis. "Pengaturan") tidak
-            // terpotong ketika layar landskap dengan tinggi terbatas.
+            val scrollState = rememberScrollState()
+            val cs = MaterialTheme.colorScheme
             Column(
                 modifier = Modifier
                     .width(80.dp)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(top = 16.dp, bottom = 16.dp)
             ) {
                 destinations.forEach { dest ->
                     val isSelected = currentRoute == dest.route
-                    val cs = MaterialTheme.colorScheme
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -255,7 +258,7 @@ private fun Shell(
                     }
                 }
             }
-            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { content() }
+            Box(Modifier.weight(1f)) { content() }
         }
     } else {
         Scaffold(
@@ -272,7 +275,7 @@ private fun Shell(
                 }
             }
         ) { padding ->
-            androidx.compose.foundation.layout.Box(Modifier.padding(padding).fillMaxSize()) { content() }
+            Box(Modifier.padding(padding).fillMaxSize()) { content() }
         }
     }
 }
