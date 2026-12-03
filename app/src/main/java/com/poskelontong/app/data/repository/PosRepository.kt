@@ -226,6 +226,7 @@ open class PosRepository(private val context: Context) {
 
         val session = cashSessionDao.getOpen()
         val customer = request.customerId?.let { customerDao.getById(it) }
+        val storeId = resolved.first().first.storeId
         val tx = Transaction(
             transactionNo = txNo,
             paymentMethod = request.paymentMethod,
@@ -243,7 +244,7 @@ open class PosRepository(private val context: Context) {
             cashierName = request.cashierName,
             status = "COMPLETED",
             cashSessionId = session?.id,
-            storeId = 1,
+            storeId = storeId,
             createdAt = now
         )
         val txId = transactionDao.insert(tx).toInt()
@@ -259,11 +260,12 @@ open class PosRepository(private val context: Context) {
                 unit = product.unit,
                 qty = qty,
                 price = product.sellPrice,
+                costPrice = product.costPrice,
                 discount = lineDiscount,
                 total = lineTotal
             )
-            transactionItemDao.insert(item)
-            savedItems.add(item.copy(id = txId))
+            val itemId = transactionItemDao.insert(item).toInt()
+            savedItems.add(item.copy(id = itemId))
 
             if (productDao.deductStock(product.id, qty) == 0) {
                 throw IllegalStateException("Stok ${product.name} berubah saat transaksi diproses. Silakan coba lagi.")
@@ -271,7 +273,7 @@ open class PosRepository(private val context: Context) {
             stockMovementDao.insert(
                 StockMovement(
                     productId = product.id, type = "OUT", qty = qty,
-                    reason = "Penjualan $txNo", referenceId = txId, storeId = 1, createdAt = now
+                    reason = "Penjualan $txNo", referenceId = txId, storeId = storeId, createdAt = now
                 )
             )
         }
@@ -313,7 +315,7 @@ open class PosRepository(private val context: Context) {
                 StockMovement(
                     productId = item.productId, type = "IN", qty = item.qty,
                     reason = "Pembatalan ${tx.transactionNo}: ${reason.trim()}",
-                    referenceId = tx.id, storeId = 1, createdAt = now
+                    referenceId = tx.id, storeId = tx.storeId, createdAt = now
                 )
             )
         }

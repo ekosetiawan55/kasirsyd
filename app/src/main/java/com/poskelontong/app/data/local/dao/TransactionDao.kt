@@ -26,9 +26,8 @@ interface TransactionDao {
 
     /** Total harga modal (dari snapshot item) untuk menghitung laba kotor. */
     @Query("""
-        SELECT COALESCE(SUM(ti.qty * p.costPrice), 0) FROM transaction_items ti
+        SELECT COALESCE(SUM(ti.qty * ti.costPrice), 0) FROM transaction_items ti
         INNER JOIN transactions t ON t.id = ti.transactionId
-        INNER JOIN products p ON p.id = ti.productId
         WHERE t.storeId = 1 AND t.status = 'COMPLETED'
         AND t.createdAt >= :start AND t.createdAt <= :end
     """)

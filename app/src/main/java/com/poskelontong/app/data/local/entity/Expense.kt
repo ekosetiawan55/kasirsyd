@@ -16,6 +16,6 @@ data class Expense(
     val amount: Long = 0,
     val note: String? = null,
     val receiptPath: String? = null,
-    val storeId: Int = 1,
+    val storeId: Int = Store.DEFAULT_ID,
     val createdAt: Long = System.currentTimeMillis()
 )

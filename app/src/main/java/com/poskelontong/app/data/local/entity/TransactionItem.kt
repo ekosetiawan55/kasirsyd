@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.ForeignKey
 import androidx.room.Index
+import androidx.room.ColumnInfo
 
 @Entity(
     tableName = "transaction_items",
@@ -21,6 +22,8 @@ data class TransactionItem(
     val unit: String = "pcs",
     val qty: Double = 0.0,
     val price: Long = 0,
+    /** Snapshot harga modal saat transaksi; laba historis tidak terpengaruh perubahan harga modal. */
+    @ColumnInfo(defaultValue = "0") val costPrice: Long = 0,
     val discount: Long = 0,
     val total: Long = 0
 )

@@ -24,6 +24,8 @@ import androidx.navigation.NavHostController
 import com.poskelontong.app.di.AppModule
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.theme.SimpleSegmentedButtons
+import com.poskelontong.app.ui.util.NumericKeyboard
+import com.poskelontong.app.ui.util.formatDateDigits
 import com.poskelontong.app.ui.util.formatQty
 import com.poskelontong.app.ui.util.formatRp
 import com.poskelontong.app.ui.util.rememberAdaptiveLayout
@@ -36,7 +38,7 @@ import java.util.Locale
 
 private const val DAY_MS = 24L * 60 * 60 * 1000
 
-private val dateInputFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+private val dateInputFormat = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault())
 private val dayKeyFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
 private val dayLabelFormat = SimpleDateFormat("dd/MM", Locale.getDefault())
 
@@ -258,9 +260,11 @@ fun ReportsScreen(navController: NavHostController) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(
                     value = customStart,
-                    onValueChange = { customStart = it },
-                    label = { Text("Dari (yyyy-MM-dd)") },
+                    onValueChange = { customStart = formatDateDigits(it) },
+                    label = { Text("Dari (dd-MM-yyyy)") },
+                    placeholder = { Text("31-12-2026") },
                     singleLine = true,
+                    keyboardOptions = NumericKeyboard,
                     trailingIcon = {
                         IconButton(onClick = { showStartPicker = true }) {
                             Icon(Icons.Default.DateRange, contentDescription = "Pilih tanggal awal")
@@ -270,9 +274,11 @@ fun ReportsScreen(navController: NavHostController) {
                 )
                 OutlinedTextField(
                     value = customEnd,
-                    onValueChange = { customEnd = it },
-                    label = { Text("Sampai (yyyy-MM-dd)") },
+                    onValueChange = { customEnd = formatDateDigits(it) },
+                    label = { Text("Sampai (dd-MM-yyyy)") },
+                    placeholder = { Text("31-12-2026") },
                     singleLine = true,
+                    keyboardOptions = NumericKeyboard,
                     trailingIcon = {
                         IconButton(onClick = { showEndPicker = true }) {
                             Icon(Icons.Default.DateRange, contentDescription = "Pilih tanggal akhir")
@@ -283,7 +289,7 @@ fun ReportsScreen(navController: NavHostController) {
             }
             if (customRange == null) {
                 Text(
-                    "Tanggal tidak valid. Gunakan yyyy-MM-dd dengan tanggal akhir >= tanggal awal.",
+                    "Tanggal otomatis berformat dd-MM-yyyy; pastikan tanggal akhir >= tanggal awal.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -682,8 +688,8 @@ private fun toDateInputText(millis: Long): String = dateInputFormat.format(Date(
 
 private fun parseDateOnly(text: String): Long? {
     val trimmed = text.trim()
-    if (!Regex("\\d{4}-\\d{2}-\\d{2}").matches(trimmed)) return null
-    val format = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).apply { isLenient = false }
+    if (!Regex("\\d{2}-\\d{2}-\\d{4}").matches(trimmed)) return null
+    val format = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()).apply { isLenient = false }
     val position = ParsePosition(0)
     val date = format.parse(trimmed, position) ?: return null
     return if (position.index == trimmed.length) date.time else null

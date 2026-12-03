@@ -21,6 +21,6 @@ data class Product(
     val stock: Int = 0,
     val minStock: Int = 0,
     val photoPath: String? = null,
-    val storeId: Int = 1,
+    val storeId: Int = Store.DEFAULT_ID,
     val createdAt: Long = System.currentTimeMillis()
 )

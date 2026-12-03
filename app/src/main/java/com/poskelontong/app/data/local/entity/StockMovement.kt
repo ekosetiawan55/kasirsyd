@@ -21,6 +21,6 @@ data class StockMovement(
     val qty: Double = 0.0,
     val reason: String? = null,
     val referenceId: Int? = null,
-    val storeId: Int = 1,
+    val storeId: Int = Store.DEFAULT_ID,
     val createdAt: Long = System.currentTimeMillis()
 )

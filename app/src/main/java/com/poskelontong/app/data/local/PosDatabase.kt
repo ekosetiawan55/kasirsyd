@@ -15,7 +15,7 @@ import com.poskelontong.app.data.local.typeconverters.Converters
         TransactionItem::class, StockMovement::class, CashSession::class,
         Expense::class, DebtPayment::class, License::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class PosDatabase : RoomDatabase() {

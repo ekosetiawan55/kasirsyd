@@ -172,6 +172,6 @@ private fun formatReceiptRp(v: Long): String = formatRpCompact(v)
 private fun wrapLines(text: String, cols: Int): List<String> =
     text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }.flatMap { wrapText(it, cols) }
 private fun formatTime(ts: Long): String {
-    val d = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+    val d = java.text.SimpleDateFormat("dd-MM-yyyy HH:mm", java.util.Locale.getDefault())
     return d.format(java.util.Date(ts))
 }

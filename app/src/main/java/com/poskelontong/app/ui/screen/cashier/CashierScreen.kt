@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Print
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -84,6 +83,7 @@ import com.poskelontong.app.data.repository.CheckoutResult
 import com.poskelontong.app.data.repository.PosResult
 import com.poskelontong.app.di.AppModule
 import com.poskelontong.app.ui.CheckoutViewModel
+import com.poskelontong.app.ui.components.ExpandableSearchField
 import com.poskelontong.app.ui.nav.NavRoute
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.util.DecimalKeyboard
@@ -467,16 +467,11 @@ private fun CatalogPanel(
     compact: Boolean
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = search,
-            onValueChange = onSearch,
-            label = { Text("Cari produk atau barcode...") },
-            modifier = Modifier.fillMaxWidth(),
-            leadingIcon = { Icon(Icons.Default.Search, null) },
-            trailingIcon = {
-                if (search.isNotEmpty()) IconButton(onClick = { onSearch("") }) { Icon(Icons.Default.Close, null) }
-            },
-            singleLine = true
+        ExpandableSearchField(
+            query = search,
+            onQueryChange = onSearch,
+            placeholder = "Cari produk atau barcode...",
+            modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(6.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

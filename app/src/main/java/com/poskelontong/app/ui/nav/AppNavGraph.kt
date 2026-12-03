@@ -20,12 +20,15 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -33,7 +36,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -204,6 +209,7 @@ private fun guard(role: UserRole?, ownerOnly: Boolean, navController: NavHostCon
     return allowed
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Shell(
     navController: NavHostController,
@@ -261,10 +267,17 @@ private fun Shell(
             Box(Modifier.weight(1f)) { content() }
         }
     } else {
+        // Material NavigationBar nyaman untuk maksimal 5 tujuan.
+        // Sisa menu owner dipindahkan ke sheet "Lainnya" agar tidak berdesakan.
+        val hasOverflow = destinations.size > 5
+        val primary = if (hasOverflow) destinations.take(4) else destinations
+        val overflow = if (hasOverflow) destinations.drop(4) else emptyList()
+        var showMore by remember { mutableStateOf(false) }
+
         Scaffold(
             bottomBar = {
                 NavigationBar {
-                    destinations.forEach { dest ->
+                    primary.forEach { dest ->
                         NavigationBarItem(
                             selected = currentRoute == dest.route,
                             onClick = { navController.navigate(dest.route) { launchSingleTop = true } },
@@ -272,10 +285,56 @@ private fun Shell(
                             label = { Text(dest.label) }
                         )
                     }
+                    if (overflow.isNotEmpty()) {
+                        NavigationBarItem(
+                            selected = overflow.any { it.route == currentRoute },
+                            onClick = { showMore = true },
+                            icon = { Icon(Icons.Default.MoreHoriz, null) },
+                            label = { Text("Lainnya") }
+                        )
+                    }
                 }
             }
         ) { padding ->
             Box(Modifier.padding(padding).fillMaxSize()) { content() }
+        }
+
+        if (showMore && overflow.isNotEmpty()) {
+            ModalBottomSheet(onDismissRequest = { showMore = false }) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(
+                        "Menu Lainnya",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    overflow.forEach { dest ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showMore = false
+                                    navController.navigate(dest.route) { launchSingleTop = true }
+                                }
+                                .padding(vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                dest.icon,
+                                contentDescription = null,
+                                tint = if (currentRoute == dest.route) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                dest.label,
+                                modifier = Modifier.padding(start = 16.dp),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (currentRoute == dest.route) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

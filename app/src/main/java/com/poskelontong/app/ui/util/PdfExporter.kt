@@ -137,7 +137,7 @@ object PdfExporter {
         // Footer di halaman terakhir
         ensure(40f)
         canvas.drawLine(MARGIN, PAGE_H - 54f, PAGE_W - MARGIN, PAGE_H - 54f, painter.line())
-        val stamp = "Dicetak " + SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
+        val stamp = "Dicetak " + SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault()).format(Date())
         canvas.drawText(stamp, MARGIN, PAGE_H - 36f, painter.normal(8f, Mocha))
         val pageText = "Halaman $pageNo"
         canvas.drawText(pageText, PAGE_W - MARGIN - painter.normal(8f, Mocha).measureText(pageText), PAGE_H - 36f, painter.normal(8f, Mocha))

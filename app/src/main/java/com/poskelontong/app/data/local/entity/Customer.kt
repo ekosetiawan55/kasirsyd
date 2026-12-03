@@ -16,6 +16,6 @@ data class Customer(
     val phone: String? = null,
     val address: String? = null,
     val debt: Long = 0,
-    val storeId: Int = 1,
+    val storeId: Int = Store.DEFAULT_ID,
     val createdAt: Long = System.currentTimeMillis()
 )

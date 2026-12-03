@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Payment
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -53,10 +52,12 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.poskelontong.app.data.local.entity.Customer
 import com.poskelontong.app.data.local.entity.DebtPayment
+import com.poskelontong.app.data.local.entity.Store
 import com.poskelontong.app.data.local.entity.Transaction
 import com.poskelontong.app.data.repository.PosResult
 import com.poskelontong.app.data.repository.PosRepository
 import com.poskelontong.app.di.AppModule
+import com.poskelontong.app.ui.components.ExpandableSearchField
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.util.NumericKeyboard
 import com.poskelontong.app.ui.util.RupiahVisualTransformation
@@ -165,12 +166,10 @@ fun CustomersScreen(navController: NavHostController) {
             Spacer(Modifier.height(4.dp))
         }
 
-        OutlinedTextField(
-            value = search,
-            onValueChange = { search = it },
-            label = { Text("Cari nama atau no. HP") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            singleLine = true,
+        ExpandableSearchField(
+            query = search,
+            onQueryChange = { search = it },
+            placeholder = "Cari nama atau no. HP",
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(8.dp))
@@ -338,7 +337,7 @@ fun CustomersScreen(navController: NavHostController) {
                                     name = name,
                                     phone = phone.ifBlank { null },
                                     address = address.ifBlank { null },
-                                    storeId = 1,
+                                    storeId = Store.DEFAULT_ID,
                                     createdAt = System.currentTimeMillis()
                                 ),
                                 initialDebt

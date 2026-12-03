@@ -12,5 +12,5 @@ fun formatRp(value: Long): String = "Rp " + rpFormat.format(value)
 fun formatQty(qty: Double): String =
     if (qty % 1.0 == 0.0) qty.toInt().toString() else String.format(Locale.US, "%.2f", qty)
 
-fun formatDate(millis: Long, pattern: String = "dd/MM/yyyy HH:mm"): String =
+fun formatDate(millis: Long, pattern: String = "dd-MM-yyyy HH:mm"): String =
     SimpleDateFormat(pattern, Locale.getDefault()).format(Date(millis))

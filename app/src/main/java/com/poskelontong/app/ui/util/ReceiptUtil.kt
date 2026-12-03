@@ -34,7 +34,7 @@ object ReceiptUtil {
         store.phone?.let { wrapLines(it, cols).forEach { l -> sb.appendLine(center(l, cols)) } }
         sb.appendLine(separator('='))
         sb.appendLine("No: ${tx.transactionNo}")
-        sb.appendLine(SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(tx.createdAt)))
+        sb.appendLine(SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault()).format(Date(tx.createdAt)))
         sb.appendLine("Metode: ${tx.paymentMethod}")
         sb.appendLine(separator('-'))
 

@@ -15,6 +15,6 @@ data class DebtPayment(
     val customerId: Int = 0,
     val amount: Long = 0,
     val note: String? = null,
-    val storeId: Int = 1,
+    val storeId: Int = Store.DEFAULT_ID,
     val createdAt: Long = System.currentTimeMillis()
 )

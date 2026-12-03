@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,12 +29,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.compose.ui.platform.LocalContext
+import com.poskelontong.app.data.PinHasher
 import com.poskelontong.app.data.SessionManager
 import com.poskelontong.app.data.UserRole
 import com.poskelontong.app.data.repository.StoreRepository
@@ -42,7 +43,6 @@ import com.poskelontong.app.ui.nav.NavRoute
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.theme.SimpleSegmentedButtons
 import com.poskelontong.app.ui.util.NumericKeyboard
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -54,11 +54,37 @@ fun PinLockScreen(navController: NavHostController) {
     var pin by remember { mutableStateOf("") }
     var pinVisible by remember { mutableStateOf(false) }
     var role by remember { mutableStateOf("OWNER") }
-    var attempts by remember { mutableIntStateOf(0) }
-    var lockedUntil by remember { mutableStateOf(0L) }
+    var attempts by remember { mutableIntStateOf(session.failedAttempts) }
+    var lockedUntil by remember { mutableStateOf(session.lockedUntil) }
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val locked = lockedUntil > System.currentTimeMillis()
+
+    // Hitung mundur kunci dari waktu tersimpan (tetap berlaku setelah aplikasi dibuka ulang).
+    LaunchedEffect(lockedUntil) {
+        if (lockedUntil <= 0L) return@LaunchedEffect
+        val remaining = lockedUntil - System.currentTimeMillis()
+        if (remaining > 0) delay(remaining)
+        session.clearFailedAttempts()
+        attempts = 0
+        lockedUntil = 0L
+        message = ""
+    }
+
+    // Migrasi diam-diam: PIN plaintext dari versi lama diubah menjadi hash.
+    LaunchedEffect(Unit) {
+        val store = storeRepo.getStore() ?: return@LaunchedEffect
+        if (!PinHasher.isHashed(store.pinOwner) || !PinHasher.isHashed(store.pinCashier)) {
+            runCatching {
+                storeRepo.updateStore(
+                    store.copy(
+                        pinOwner = if (PinHasher.isHashed(store.pinOwner)) store.pinOwner else PinHasher.hash(store.pinOwner),
+                        pinCashier = if (PinHasher.isHashed(store.pinCashier)) store.pinCashier else PinHasher.hash(store.pinCashier)
+                    )
+                )
+            }
+        }
+    }
 
     GlassCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp)) {
         Column(
@@ -104,8 +130,8 @@ fun PinLockScreen(navController: NavHostController) {
                 onClick = {
                     scope.launch {
                         attemptLogin(
-                            storeRepo, session, scope, navController, pin, role,
-                            attempts, { attempts = it },
+                            storeRepo, session, navController, pin, role,
+                            { attempts = it },
                             { lockedUntil = it }, { message = it }
                         )
                     }
@@ -116,12 +142,19 @@ fun PinLockScreen(navController: NavHostController) {
 
             if (message.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(text = message, color = if (locked) Color(0xFFCF6679) else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    text = message,
+                    color = if (locked) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyLarge
+                )
             }
 
             if (locked) {
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(text = "Kunci 30 detik. Salah $attempts kali.", color = Color(0xFFCF6679))
+                Text(
+                    text = "Kunci 30 detik. Salah $attempts kali.",
+                    color = MaterialTheme.colorScheme.error
+                )
             }
         }
     }
@@ -130,25 +163,25 @@ fun PinLockScreen(navController: NavHostController) {
 private suspend fun attemptLogin(
     storeRepo: StoreRepository,
     session: SessionManager,
-    scope: CoroutineScope,
     navController: NavHostController,
     pin: String,
     role: String,
-    attempts: Int,
     setAttempts: (Int) -> Unit,
     setLockedUntil: (Long) -> Unit,
     setMessage: (String) -> Unit
 ) {
     val store = storeRepo.getStore()
     val expectedPin = if (role == "OWNER") {
-        store?.pinOwner ?: "1234"
+        store?.pinOwner ?: PinHasher.hash("1234")
     } else {
-        store?.pinCashier ?: "0000"
+        store?.pinCashier ?: PinHasher.hash("0000")
     }
 
-    val isValid = pin == expectedPin
+    val isValid = PinHasher.matches(pin, expectedPin)
     if (isValid) {
+        session.clearFailedAttempts()
         setAttempts(0)
+        setLockedUntil(0L)
         setMessage("")
         val userRole = if (role == "OWNER") UserRole.OWNER else UserRole.CASHIER
         session.login(userRole, if (userRole == UserRole.OWNER) store?.ownerName.orEmpty() else "Kasir")
@@ -156,19 +189,13 @@ private suspend fun attemptLogin(
             popUpTo(NavRoute.pin) { inclusive = true }
         }
     } else {
-        val newAttempts = attempts + 1
+        val newAttempts = session.recordFailedAttempt()
         setAttempts(newAttempts)
-        if (newAttempts >= 3) {
-            setLockedUntil(System.currentTimeMillis() + 30000L)
-            setMessage("Salah 3 kali. Kunci 30 detik.")
-            scope.launch {
-                delay(30000L)
-                setLockedUntil(0L)
-                setAttempts(0)
-                setMessage("")
-            }
+        if (newAttempts >= SessionManager.MAX_ATTEMPTS) {
+            setLockedUntil(session.lockedUntil)
+            setMessage("Salah ${SessionManager.MAX_ATTEMPTS} kali. Kunci 30 detik.")
         } else {
-            setMessage("PIN salah. ${3 - newAttempts} percobaan tersisa.")
+            setMessage("PIN salah. ${SessionManager.MAX_ATTEMPTS - newAttempts} percobaan tersisa.")
         }
     }
 }

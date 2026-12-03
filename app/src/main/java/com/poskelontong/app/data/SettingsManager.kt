@@ -57,6 +57,15 @@ class SettingsManager(context: Context) {
         get() = prefs.getLong(KEY_LAST_BACKUP, 0L)
         set(value) = prefs.edit { putLong(KEY_LAST_BACKUP, value) }
 
+    /** Alamat MAC printer Bluetooth yang terakhir dipilih. */
+    var printerAddress: String?
+        get() = prefs.getString(KEY_PRINTER_ADDRESS, null)
+        set(value) = prefs.edit { putString(KEY_PRINTER_ADDRESS, value) }
+
+    var printerName: String?
+        get() = prefs.getString(KEY_PRINTER_NAME, null)
+        set(value) = prefs.edit { putString(KEY_PRINTER_NAME, value) }
+
     fun getBanks(): List<BankAccount> {
         val raw = prefs.getString(KEY_BANKS, null) ?: return emptyList()
         return runCatching {
@@ -88,5 +97,7 @@ class SettingsManager(context: Context) {
         private const val KEY_LOGO = "logo_path"
         private const val KEY_QRIS_IMAGE = "qris_image_path"
         private const val KEY_LAST_BACKUP = "last_backup_at"
+        private const val KEY_PRINTER_ADDRESS = "printer_address"
+        private const val KEY_PRINTER_NAME = "printer_name"
     }
 }

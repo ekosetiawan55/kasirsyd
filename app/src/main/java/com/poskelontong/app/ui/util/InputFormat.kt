@@ -71,3 +71,17 @@ object RupiahVisualTransformation : VisualTransformation {
 
 /** Normalisasi input nominal: hanya digit, tanpa nol di depan. Dipakai bersama RupiahVisualTransformation. */
 fun rupiahDigits(raw: String): String = raw.filter { it.isDigit() }.trimStart('0')
+
+/**
+ * Mengetik tanggal menjadi otomatis berformat dd-MM-yyyy.
+ * Contoh: "03122026" -> "03-12-2026". Hanya 8 digit pertama yang dipakai.
+ */
+fun formatDateDigits(raw: String): String {
+    val digits = raw.filter { it.isDigit() }.take(8)
+    val out = StringBuilder()
+    digits.forEachIndexed { index, ch ->
+        if (index == 2 || index == 4) out.append('-')
+        out.append(ch)
+    }
+    return out.toString()
+}

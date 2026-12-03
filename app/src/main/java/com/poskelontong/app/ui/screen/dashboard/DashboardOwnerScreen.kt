@@ -13,11 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -189,32 +184,39 @@ fun DashboardOwnerScreen(navController: NavHostController) {
             }
             Spacer(Modifier.height(12.dp))
 
-            // Statistik utama — grid adaptif
+            // Statistik utama — grid non-scroll agar tidak bersarang di dalam scroll halaman.
             val statCards = buildList {
                 add("Omzet Hari Ini" to formatRp(totalToday))
-                add("Transaksi" to "${stats.count} transaksi")
-                add("Rata-rata" to formatRp(stats.average))
+                add("Transaksi Hari Ini" to "${stats.count} transaksi")
+                add("Rata-rata Hari Ini" to formatRp(stats.average))
                 if (isOwner) {
-                    add("Pengeluaran" to formatRp(totalExpense))
-                    add("Laba Kotor" to formatRp(stats.grossProfit))
-                    add("Laba Bersih" to formatRp(stats.netProfit))
-                    add("Total Pendapatan" to formatRp(stats.revenue))
-                    add("Piutang" to formatRp(totalDebt))
+                    add("Pengeluaran Hari Ini" to formatRp(totalExpense))
+                    add("Laba Kotor Hari Ini" to formatRp(stats.grossProfit))
+                    add("Laba Bersih Hari Ini" to formatRp(stats.netProfit))
+                    add("Total Omzet (Semua)" to formatRp(stats.revenue))
+                    add("Total Pengeluaran (Semua)" to formatRp(stats.expenses))
+                    add("Total Piutang" to formatRp(totalDebt))
                 }
             }
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(if (adaptive.isCompact) 150.dp else 180.dp),
-                modifier = Modifier.heightIn(max = if (adaptive.twoPane) 220.dp else 400.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                userScrollEnabled = false
+            val statColumns = if (adaptive.isCompact) 2 else 3
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(statCards) { (label, value) ->
-                    GlassCard(modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                statCards.chunked(statColumns).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        row.forEach { (label, value) ->
+                            GlassCard(modifier = Modifier.weight(1f)) {
+                                Column(Modifier.padding(12.dp)) {
+                                    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                                }
+                            }
                         }
+                        repeat(statColumns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
@@ -246,13 +248,13 @@ fun DashboardOwnerScreen(navController: NavHostController) {
 
             if (adaptive.twoPane) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) { MenuGrid(menus, navController) }
+                    Column(Modifier.weight(1f)) { MenuGrid(menus, navController, columns = 3) }
                     Column(Modifier.weight(1f)) {
                         InfoPanels(lowStock, stats.topProducts, openSession, cashFlows)
                     }
                 }
             } else {
-                MenuGrid(menus, navController)
+                MenuGrid(menus, navController, columns = if (adaptive.isCompact) 3 else 4)
                 Spacer(Modifier.height(12.dp))
                 InfoPanels(lowStock, stats.topProducts, openSession, cashFlows)
             }
@@ -268,26 +270,31 @@ fun DashboardOwnerScreen(navController: NavHostController) {
 }
 
 @Composable
-private fun MenuGrid(menus: List<NavItem>, navController: NavHostController) {
+private fun MenuGrid(menus: List<NavItem>, navController: NavHostController, columns: Int) {
     Text("Menu Navigasi", style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(8.dp))
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(110.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.heightIn(max = 360.dp).fillMaxWidth(),
-        userScrollEnabled = false
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(menus) { item ->
-            GlassCard(Modifier.fillMaxWidth().clickable { navController.navigate(item.route) }) {
-                Column(
-                    Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(item.icon, null, Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.height(6.dp))
-                    Text(item.title, style = MaterialTheme.typography.labelMedium)
+        menus.chunked(columns).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                row.forEach { item ->
+                    GlassCard(Modifier.weight(1f).clickable { navController.navigate(item.route) }) {
+                        Column(
+                            Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(item.icon, null, Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.height(6.dp))
+                            Text(item.title, style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
                 }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -351,8 +358,8 @@ private fun InfoPanels(
             if (cashFlows.isEmpty()) {
                 Text("Belum ada arus kas hari ini", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                LazyColumn {
-                    items(cashFlows, key = { it.id }) { flow ->
+                Column {
+                    cashFlows.take(10).forEach { flow ->
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 if (flow.isIncome) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,

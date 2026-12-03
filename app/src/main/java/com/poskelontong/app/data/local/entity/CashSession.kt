@@ -21,5 +21,5 @@ data class CashSession(
     val closedBy: String? = null,
     val openedAt: Long = System.currentTimeMillis(),
     val closedAt: Long? = null,
-    val storeId: Int = 1
+    val storeId: Int = Store.DEFAULT_ID
 )

@@ -2,11 +2,18 @@ package com.poskelontong.app.ui.screen.printer
 
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Spacer
@@ -23,7 +30,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.navigation.NavHostController
 import com.poskelontong.app.BuildConfig
@@ -78,8 +88,34 @@ fun PrinterSettingsScreen(navController: NavHostController) {
     var store by remember { mutableStateOf<Store?>(null) }
     var showPreview by remember { mutableStateOf(false) }
     var previewItems by remember { mutableStateOf<List<TransactionItem>>(emptyList()) }
+    var pairedPrinters by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
 
-    LaunchedEffect(Unit) { store = storeRepo.getStore() }
+    fun loadPairedPrinters() {
+        pairedPrinters = runCatching {
+            val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager
+            val adapter = manager?.adapter ?: @Suppress("DEPRECATION") BluetoothAdapter.getDefaultAdapter()
+            adapter?.bondedDevices?.map { it.address to (it.name ?: it.address) } ?: emptyList()
+        }.getOrDefault(emptyList())
+    }
+
+    val bluetoothPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            loadPairedPrinters()
+        } else {
+            statusMessage = "Izin Bluetooth diperlukan untuk memilih printer."
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        store = storeRepo.getStore()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            bluetoothPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            loadPairedPrinters()
+        }
+    }
 
     val cols = if (paperSize == "80mm") 48 else 32
     val selectedTx: Transaction = transactions.firstOrNull { it.id == selectedTxId }
@@ -122,6 +158,65 @@ fun PrinterSettingsScreen(navController: NavHostController) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        GlassCard(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Printer Terpilih",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { loadPairedPrinters() }) { Text("Muat ulang") }
+                }
+                Text(
+                    settings.printerName ?: "Belum dipilih — cetak akan mencoba printer yang tersedia.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                if (pairedPrinters.isEmpty()) {
+                    Text(
+                        "Belum ada perangkat Bluetooth yang dipairing. Gunakan tombol di bawah untuk pairing.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    pairedPrinters.forEach { (address, name) ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    settings.printerAddress = address
+                                    settings.printerName = name
+                                    statusMessage = "Printer dipilih: $name"
+                                }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            RadioButton(
+                                selected = settings.printerAddress == address,
+                                onClick = {
+                                    settings.printerAddress = address
+                                    settings.printerName = name
+                                    statusMessage = "Printer dipilih: $name"
+                                }
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(name, style = MaterialTheme.typography.bodyMedium)
+                                Text(address, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -174,7 +269,7 @@ fun PrinterSettingsScreen(navController: NavHostController) {
                                 var printed = false
                                 val currentStore = store ?: Store()
                                 val data = printer.buildReceipt(currentStore, selectedTx, previewItems)
-                                for (device in pairedDevices) {
+                                for (device in pairedDevices.sortedByDescending { it.address == settings.printerAddress }) {
                                     val socket = printer.connect(device)
                                     if (socket != null) {
                                         printer.printRaw(socket, data)
@@ -226,7 +321,7 @@ fun PrinterSettingsScreen(navController: NavHostController) {
                                 val printer = EscPosPrinter(context)
                                 printer.paperWidth = if (paperSize == "80mm") EscPosPrinter.PaperWidth.MM80 else EscPosPrinter.PaperWidth.MM58
                                 var printed = false
-                                for (device in pairedDevices) {
+                                for (device in pairedDevices.sortedByDescending { it.address == settings.printerAddress }) {
                                     val socket = printer.connect(device)
                                     if (socket != null) {
                                         printer.testPrint(socket, store?.name ?: "POS KELONTONG")

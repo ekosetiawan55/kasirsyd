@@ -71,14 +71,27 @@ class CheckoutViewModel(
 
     fun stageTransaction(result: CheckoutResult) {
         pendingTransaction = result
+        savedStateHandle[KEY_PENDING_ID] = result.transaction.id
     }
 
     fun clearPendingTransaction() {
         pendingTransaction = null
+        savedStateHandle.remove<Int>(KEY_PENDING_ID)
     }
 
     init {
         restoreCart()
+        restorePendingTransaction()
+    }
+
+    /** Pulihkan transaksi yang sudah tersimpan tetapi belum difinalisasi setelah process death. */
+    private fun restorePendingTransaction() {
+        val id = savedStateHandle.get<Int>(KEY_PENDING_ID) ?: return
+        viewModelScope.launch {
+            val tx = repo.getTransactionById(id) ?: return@launch
+            val items = repo.getItemsByTransaction(id)
+            pendingTransaction = CheckoutResult(tx, items)
+        }
     }
 
     private fun restoreCart() {
@@ -150,5 +163,6 @@ class CheckoutViewModel(
         private const val KEY_TENDERED = "cashier_tendered"
         private const val KEY_CATEGORY = "cashier_category"
         private const val KEY_CUSTOMER = "cashier_customer"
+        private const val KEY_PENDING_ID = "cashier_pending_tx_id"
     }
 }

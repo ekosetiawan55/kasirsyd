@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
+import com.poskelontong.app.data.PinHasher
 import com.poskelontong.app.data.local.entity.Store
 import com.poskelontong.app.di.AppModule
 import com.poskelontong.app.ui.theme.GlassCard
@@ -137,7 +138,7 @@ fun SetupWizardScreen(navController: NavHostController) {
                         scope.launch {
                             storeRepo.saveStore(
                                 Store(
-                                    id = 1,
+                                    id = Store.DEFAULT_ID,
                                     name = storeName,
                                     address = storeAddress,
                                     phone = storePhone,
@@ -145,8 +146,8 @@ fun SetupWizardScreen(navController: NavHostController) {
                                     logoPath = logoPath,
                                     qrisImagePath = qrisPath,
                                     ownerName = ownerName,
-                                    pinOwner = pinOwner,
-                                    pinCashier = if (pinCashier.isNotBlank()) pinCashier else "0000",
+                                    pinOwner = PinHasher.hash(pinOwner),
+                                    pinCashier = PinHasher.hash(if (pinCashier.isNotBlank()) pinCashier else "0000"),
                                     createdAt = System.currentTimeMillis()
                                 )
                             )

@@ -48,9 +48,36 @@ class SessionManager(context: Context) {
 
     val loginAt: Long get() = prefs.getLong(KEY_LOGIN_AT, 0L)
 
+    // --- Anti brute-force PIN (bertahan walau aplikasi ditutup) ---
+    val failedAttempts: Int get() = prefs.getInt(KEY_FAILED_ATTEMPTS, 0)
+    val lockedUntil: Long get() = prefs.getLong(KEY_LOCKED_UNTIL, 0L)
+
+    fun isLocked(now: Long = System.currentTimeMillis()): Boolean = lockedUntil > now
+
+    /** Catat percobaan PIN salah. Percobaan ke-3 mengunci selama 30 detik. */
+    fun recordFailedAttempt(now: Long = System.currentTimeMillis()): Int {
+        val attempts = failedAttempts + 1
+        prefs.edit {
+            putInt(KEY_FAILED_ATTEMPTS, attempts)
+            if (attempts >= MAX_ATTEMPTS) putLong(KEY_LOCKED_UNTIL, now + LOCK_MILLIS)
+        }
+        return attempts
+    }
+
+    fun clearFailedAttempts() {
+        prefs.edit {
+            putInt(KEY_FAILED_ATTEMPTS, 0)
+            putLong(KEY_LOCKED_UNTIL, 0L)
+        }
+    }
+
     companion object {
         private const val KEY_ROLE = "role"
         private const val KEY_NAME = "name"
         private const val KEY_LOGIN_AT = "login_at"
+        private const val KEY_FAILED_ATTEMPTS = "failed_attempts"
+        private const val KEY_LOCKED_UNTIL = "locked_until"
+        const val MAX_ATTEMPTS = 3
+        const val LOCK_MILLIS = 30_000L
     }
 }

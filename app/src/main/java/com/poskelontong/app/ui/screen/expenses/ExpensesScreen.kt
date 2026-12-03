@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.poskelontong.app.data.UserRole
 import com.poskelontong.app.data.local.entity.Expense
+import com.poskelontong.app.data.local.entity.Store
 import com.poskelontong.app.di.AppModule
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.theme.SimpleSegmentedButtons
@@ -222,7 +223,7 @@ fun ExpensesScreen(navController: NavHostController) {
                                     category = category.trim(),
                                     amount = parsed,
                                     note = note.trim().ifBlank { null },
-                                    storeId = 1,
+                                    storeId = Store.DEFAULT_ID,
                                     createdAt = createdAt
                                 )
                             )
@@ -233,7 +234,7 @@ fun ExpensesScreen(navController: NavHostController) {
                                     category = category.trim(),
                                     amount = parsed,
                                     note = note.trim().ifBlank { null },
-                                    storeId = 1,
+                                    storeId = Store.DEFAULT_ID,
                                     createdAt = createdAt
                                 )
                             )
@@ -454,7 +455,7 @@ private fun ExpenseFormCard(
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
-                    value = formatDate(dateMillis, "yyyy-MM-dd"),
+                    value = formatDate(dateMillis, "dd-MM-yyyy HH:mm"),
                     onValueChange = {},
                     label = { Text("Tanggal Pengeluaran") },
                     readOnly = true,

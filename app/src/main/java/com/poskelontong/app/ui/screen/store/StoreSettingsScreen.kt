@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.poskelontong.app.BuildConfig
 import com.poskelontong.app.MainActivity
+import com.poskelontong.app.data.PinHasher
 import com.poskelontong.app.data.local.PosDatabase
 import com.poskelontong.app.data.local.entity.Store
 import com.poskelontong.app.data.repository.DownloadResult
@@ -393,34 +394,48 @@ fun StoreSettingsScreen(navController: NavHostController) {
     }
 
     if (showPinDialog) {
-        var pinOwner by remember { mutableStateOf(currentStore?.pinOwner ?: "") }
-        var pinCashier by remember { mutableStateOf(currentStore?.pinCashier ?: "") }
+        // PIN lama tidak ditampilkan (sudah berupa hash). Kosongkan field bila tidak ingin diubah.
+        var pinOwner by remember { mutableStateOf("") }
+        var pinCashier by remember { mutableStateOf("") }
         var visible by remember { mutableStateOf(false) }
         val transformation = if (visible) VisualTransformation.None else PasswordVisualTransformation()
+        val ownerValid = pinOwner.isBlank() || pinOwner.length in 4..6
+        val cashierValid = pinCashier.isBlank() || pinCashier.length in 4..6
+        val canSave = ownerValid && cashierValid && (pinOwner.isNotBlank() || pinCashier.isNotBlank())
         AlertDialog(
             onDismissRequest = { showPinDialog = false },
             title = { Text("Ubah PIN") },
             text = {
                 Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        "Isi hanya PIN yang ingin diganti. PIN disimpan sebagai hash, bukan teks polos.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(6.dp))
                     OutlinedTextField(pinOwner, { if (it.length <= 6 && it.all { c -> c.isDigit() }) pinOwner = it },
-                        label = { Text("PIN Owner (4-6 digit)") }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("PIN Owner Baru (4-6 digit)") }, modifier = Modifier.fillMaxWidth(),
                         visualTransformation = transformation,
                         trailingIcon = { IconButton(onClick = { visible = !visible }) { Icon(if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility, "Tampilkan") } },
                         keyboardOptions = NumericKeyboard)
                     Spacer(Modifier.height(6.dp))
                     OutlinedTextField(pinCashier, { if (it.length <= 6 && it.all { c -> c.isDigit() }) pinCashier = it },
-                        label = { Text("PIN Kasir (4-6 digit)") }, modifier = Modifier.fillMaxWidth(),
+                        label = { Text("PIN Kasir Baru (4-6 digit)") }, modifier = Modifier.fillMaxWidth(),
                         visualTransformation = transformation, keyboardOptions = NumericKeyboard)
                 }
             },
             confirmButton = {
                 Button(onClick = {
                     scope.launch {
-                        val updated = (currentStore ?: Store()).copy(pinOwner = pinOwner, pinCashier = pinCashier)
+                        val current = currentStore ?: Store()
+                        val updated = current.copy(
+                            pinOwner = if (pinOwner.isNotBlank()) PinHasher.hash(pinOwner) else current.pinOwner,
+                            pinCashier = if (pinCashier.isNotBlank()) PinHasher.hash(pinCashier) else current.pinCashier
+                        )
                         storeRepo.updateStore(updated); currentStore = updated; showPinDialog = false
                         infoMessage = "PIN berhasil diperbarui"
                     }
-                }, enabled = pinOwner.length in 4..6 && pinCashier.length in 4..6) { Text("Simpan") }
+                }, enabled = canSave) { Text("Simpan") }
             },
             dismissButton = { OutlinedButton(onClick = { showPinDialog = false }) { Text("Batal") } }
         )

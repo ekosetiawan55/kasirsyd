@@ -1,5 +1,7 @@
 package com.poskelontong.app.ui.screen.products
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +30,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -64,10 +65,13 @@ import coil.compose.AsyncImage
 import com.poskelontong.app.data.UserRole
 import com.poskelontong.app.data.local.entity.Product
 import com.poskelontong.app.data.local.entity.StockMovement
+import com.poskelontong.app.data.local.entity.Store
 import com.poskelontong.app.data.repository.PosResult
 import com.poskelontong.app.di.AppModule
+import com.poskelontong.app.ui.components.ExpandableSearchField
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.util.DecimalKeyboard
+import com.poskelontong.app.ui.util.ImageStore
 import com.poskelontong.app.ui.util.NumericKeyboard
 import com.poskelontong.app.ui.util.RupiahVisualTransformation
 import com.poskelontong.app.ui.util.rupiahDigits
@@ -79,7 +83,9 @@ import com.poskelontong.app.ui.util.formatRupiahInput
 import com.poskelontong.app.ui.util.parseNumber
 import com.poskelontong.app.ui.util.parseRupiah
 import com.poskelontong.app.ui.util.rememberAdaptiveLayout
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 private val PRODUCT_CATEGORY_SUGGESTIONS = listOf("Makanan", "Minuman", "Rokok", "Sembako", "Lainnya")
@@ -114,10 +120,12 @@ fun ProductsScreen(navController: NavHostController) {
     var formSell by rememberSaveable { mutableStateOf("") }
     var formMinStock by rememberSaveable { mutableStateOf("0") }
     var formInitialStock by rememberSaveable { mutableStateOf("") }
+    var formPhotoPath by rememberSaveable { mutableStateOf<String?>(null) }
     var scanFromForm by rememberSaveable { mutableStateOf(false) }
 
     var adjustProduct by remember { mutableStateOf<Product?>(null) }
     var historyProduct by remember { mutableStateOf<Product?>(null) }
+    var deleteTarget by remember { mutableStateOf<Product?>(null) }
     var feedback by remember { mutableStateOf("") }
     var feedbackVersion by remember { mutableIntStateOf(0) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -125,6 +133,22 @@ fun ProductsScreen(navController: NavHostController) {
     fun notify(message: String) {
         feedback = message
         feedbackVersion++
+    }
+
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val path = withContext(Dispatchers.IO) {
+                    ImageStore.saveFromUri(context, uri, "product_${System.currentTimeMillis()}")
+                }
+                if (path != null) {
+                    formPhotoPath = path
+                    notify("Foto produk dipilih.")
+                } else {
+                    notify("Gagal menyimpan foto produk.")
+                }
+            }
+        }
     }
 
     fun openForm(product: Product?, barcodeOverride: String? = null) {
@@ -138,6 +162,7 @@ fun ProductsScreen(navController: NavHostController) {
         formSell = product?.takeIf { it.sellPrice > 0 }?.let { it.sellPrice.toString() } ?: ""
         formMinStock = product?.minStock?.toString() ?: "0"
         formInitialStock = ""
+        formPhotoPath = product?.photoPath
         formOpen = true
     }
 
@@ -154,7 +179,8 @@ fun ProductsScreen(navController: NavHostController) {
                         sellPrice = parseRupiah(formSell),
                         stock = 0, // stok awal dicatat lewat mutasi oleh createProductWithStock
                         minStock = parseNumber(formMinStock).toInt(),
-                        storeId = 1
+                        photoPath = formPhotoPath?.takeIf { it.isNotBlank() },
+                        storeId = Store.DEFAULT_ID
                     )
                     repo.createProductWithStock(product, parseNumber(formInitialStock).toInt())
                     notify("Produk ${product.name} ditambahkan.")
@@ -172,7 +198,8 @@ fun ProductsScreen(navController: NavHostController) {
                                 unit = formUnit.trim().ifBlank { "pcs" },
                                 costPrice = parseRupiah(formCost),
                                 sellPrice = parseRupiah(formSell),
-                                minStock = parseNumber(formMinStock).toInt()
+                                minStock = parseNumber(formMinStock).toInt(),
+                                photoPath = formPhotoPath?.takeIf { it.isNotBlank() }
                             )
                         )
                         notify("Data produk disimpan.")
@@ -330,7 +357,7 @@ fun ProductsScreen(navController: NavHostController) {
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 IconButton(
-                                    onClick = { deleteProduct(product) },
+                                    onClick = { deleteTarget = product },
                                     enabled = isOwner
                                 ) {
                                     Icon(
@@ -448,7 +475,7 @@ fun ProductsScreen(navController: NavHostController) {
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { deleteProduct(product) },
+                        onClick = { deleteTarget = product },
                         enabled = isOwner,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -465,6 +492,36 @@ fun ProductsScreen(navController: NavHostController) {
                     }
                 }
             }
+        }
+    }
+
+    val deleteConfirmDialog: @Composable () -> Unit = {
+        val target = deleteTarget
+        if (target != null) {
+            AlertDialog(
+                onDismissRequest = { deleteTarget = null },
+                title = { Text("Hapus produk?") },
+                text = {
+                    Text(
+                        "Produk \"${target.name}\" akan dihapus permanen. " +
+                            "Riwayat transaksi lama tetap tersimpan, tetapi produk tidak bisa dipakai lagi."
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            deleteProduct(target)
+                            deleteTarget = null
+                        },
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error
+                        )
+                    ) { Text("Hapus") }
+                },
+                dismissButton = {
+                    OutlinedButton(onClick = { deleteTarget = null }) { Text("Batal") }
+                }
+            )
         }
     }
 
@@ -502,6 +559,36 @@ fun ProductsScreen(navController: NavHostController) {
                                 }
                             }
                         )
+                        Spacer(Modifier.height(6.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val path = formPhotoPath
+                            if (!path.isNullOrBlank()) {
+                                val model: Any = if (path.startsWith("/")) File(path) else path
+                                AsyncImage(
+                                    model = model,
+                                    contentDescription = "Foto produk",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp))
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("Foto", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Column {
+                                OutlinedButton(onClick = { photoPicker.launch("image/*") }) {
+                                    Text(if (path.isNullOrBlank()) "Pilih Foto" else "Ganti Foto")
+                                }
+                                if (!path.isNullOrBlank()) {
+                                    TextButton(onClick = { formPhotoPath = null }) { Text("Hapus Foto") }
+                                }
+                            }
+                        }
                         Spacer(Modifier.height(6.dp))
                         Text("Kategori", style = MaterialTheme.typography.labelMedium)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -851,20 +938,11 @@ fun ProductsScreen(navController: NavHostController) {
 
             Spacer(Modifier.height(8.dp))
 
-            OutlinedTextField(
-                value = search,
-                onValueChange = { search = it },
-                label = { Text("Cari nama / barcode / kategori...") },
-                modifier = Modifier.fillMaxWidth(),
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (search.isNotEmpty()) {
-                        IconButton(onClick = { search = "" }) {
-                            Icon(Icons.Default.Close, contentDescription = "Hapus pencarian")
-                        }
-                    }
-                },
-                singleLine = true
+            ExpandableSearchField(
+                query = search,
+                onQueryChange = { search = it },
+                placeholder = "Cari nama / barcode / kategori...",
+                modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(Modifier.height(8.dp))
@@ -957,6 +1035,7 @@ fun ProductsScreen(navController: NavHostController) {
     formDialog()
     adjustDialog()
     historyDialog()
+    deleteConfirmDialog()
 }
 
 @Composable

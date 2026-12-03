@@ -12,7 +12,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Print
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -34,9 +33,12 @@ import com.poskelontong.app.di.AppModule
 import com.poskelontong.app.ui.theme.GlassCard
 import com.poskelontong.app.ui.theme.SimpleSegmentedButtons
 import com.poskelontong.app.ui.util.ReceiptUtil
+import com.poskelontong.app.ui.components.ExpandableSearchField
 import com.poskelontong.app.ui.util.formatDate
+import com.poskelontong.app.ui.util.formatDateDigits
 import com.poskelontong.app.ui.util.formatQty
 import com.poskelontong.app.ui.util.formatRp
+import com.poskelontong.app.ui.util.NumericKeyboard
 import com.poskelontong.app.ui.util.rememberAdaptiveLayout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.catch
@@ -221,19 +223,10 @@ fun TransactionsScreen(navController: NavHostController) {
             )
         }
 
-        OutlinedTextField(
-            value = search,
-            onValueChange = { search = it },
-            label = { Text("Cari no. transaksi, barcode, atau pelanggan...") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            trailingIcon = {
-                if (search.isNotEmpty()) {
-                    IconButton(onClick = { search = "" }) {
-                        Icon(Icons.Default.Close, contentDescription = "Hapus pencarian")
-                    }
-                }
-            },
-            singleLine = true,
+        ExpandableSearchField(
+            query = search,
+            onQueryChange = { search = it },
+            placeholder = "Cari no. transaksi, barcode, atau pelanggan...",
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(6.dp))
@@ -261,7 +254,7 @@ fun TransactionsScreen(navController: NavHostController) {
                     "7" -> "7 hari terakhir"
                     "30" -> "30 hari terakhir"
                     "all" -> "Semua waktu"
-                    else -> customRange?.let { "${formatDate(it.first, "dd/MM/yyyy")} - ${formatDate(it.second, "dd/MM/yyyy")}" }
+                    else -> customRange?.let { "${formatDate(it.first, "dd-MM-yyyy")} - ${formatDate(it.second, "dd-MM-yyyy")}" }
                         ?: "Tanggal belum valid"
                 },
                 style = MaterialTheme.typography.labelSmall,
@@ -275,22 +268,26 @@ fun TransactionsScreen(navController: NavHostController) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(
                     value = customStart,
-                    onValueChange = { customStart = it },
-                    label = { Text("Mulai (yyyy-MM-dd)") },
+                    onValueChange = { customStart = formatDateDigits(it) },
+                    label = { Text("Mulai (dd-MM-yyyy)") },
+                    placeholder = { Text("31-12-2026") },
                     singleLine = true,
+                    keyboardOptions = NumericKeyboard,
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
                     value = customEnd,
-                    onValueChange = { customEnd = it },
-                    label = { Text("Sampai (yyyy-MM-dd)") },
+                    onValueChange = { customEnd = formatDateDigits(it) },
+                    label = { Text("Sampai (dd-MM-yyyy)") },
+                    placeholder = { Text("31-12-2026") },
                     singleLine = true,
+                    keyboardOptions = NumericKeyboard,
                     modifier = Modifier.weight(1f)
                 )
             }
             if (customRange == null) {
                 Text(
-                    "Isi tanggal dengan format yyyy-MM-dd dan tanggal akhir >= tanggal awal.",
+                    "Tanggal otomatis berformat dd-MM-yyyy; pastikan tanggal akhir >= tanggal awal.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -726,8 +723,8 @@ private fun paymentLabel(method: String): String = when (method) {
 
 private fun parseDateOnly(text: String): Long? {
     val trimmed = text.trim()
-    if (!Regex("\\d{4}-\\d{2}-\\d{2}").matches(trimmed)) return null
-    val format = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).apply { isLenient = false }
+    if (!Regex("\\d{2}-\\d{2}-\\d{4}").matches(trimmed)) return null
+    val format = SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()).apply { isLenient = false }
     val position = ParsePosition(0)
     val date = format.parse(trimmed, position) ?: return null
     return if (position.index == trimmed.length) date.time else null

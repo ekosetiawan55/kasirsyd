@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.poskelontong.app.data.local.entity.CashSession
+import com.poskelontong.app.data.local.entity.Store
 import com.poskelontong.app.data.repository.PosResult
 import com.poskelontong.app.di.AppModule
 import com.poskelontong.app.ui.theme.GlassCard
@@ -208,7 +209,7 @@ fun CashSessionScreen(navController: NavHostController) {
                                     status = "OPEN",
                                     openedBy = operatorName,
                                     openedAt = System.currentTimeMillis(),
-                                    storeId = 1
+                                    storeId = Store.DEFAULT_ID
                                 )
                             )
                             successMessage = "Kas dibuka oleh $operatorName dengan modal ${formatRp(parseRupiah(openingAmount))}."

@@ -35,5 +35,20 @@ object Migrations {
         }
     }
 
-    val ALL = arrayOf(MIGRATION_1_3, MIGRATION_2_3, MIGRATION_3_4)
+    /**
+     * v4 → v5: simpan snapshot harga modal per item transaksi.
+     * Laba historis dihitung dari nilai saat transaksi, bukan harga modal produk terkini.
+     * Item lama diisi dari harga modal produk saat migrasi dijalankan.
+     */
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE transaction_items ADD COLUMN costPrice INTEGER NOT NULL DEFAULT 0")
+            db.execSQL(
+                "UPDATE transaction_items SET costPrice = COALESCE(" +
+                    "(SELECT p.costPrice FROM products p WHERE p.id = transaction_items.productId), 0)"
+            )
+        }
+    }
+
+    val ALL = arrayOf(MIGRATION_1_3, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }
