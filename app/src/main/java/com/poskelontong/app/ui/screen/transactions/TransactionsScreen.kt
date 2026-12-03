@@ -88,6 +88,8 @@ fun TransactionsScreen(navController: NavHostController) {
     var cashierFilter by remember { mutableStateOf("ALL") }
 
     var selectedId by remember { mutableStateOf<Int?>(null) }
+    var detailItems by remember { mutableStateOf<List<TransactionItem>>(emptyList()) }
+    var detailError by remember { mutableStateOf("") }
     var itemsByTx by remember { mutableStateOf<Map<Int, List<TransactionItem>>>(emptyMap()) }
     var loaded by remember { mutableStateOf(false) }
     var store by remember { mutableStateOf<Store?>(null) }
@@ -105,8 +107,21 @@ fun TransactionsScreen(navController: NavHostController) {
     LaunchedEffect(transactions) {
         loaded = true
         val result = mutableMapOf<Int, List<TransactionItem>>()
-        for (tx in transactions) result[tx.id] = repo.getItemsByTransaction(tx.id)
+        for (tx in transactions) {
+            runCatching { repo.getItemsByTransaction(tx.id) }
+                .onSuccess { result[tx.id] = it }
+        }
         itemsByTx = result
+    }
+
+    // Detail dimuat saat transaksi dipilih. Gagal baca DB tidak boleh membuat app force close.
+    LaunchedEffect(selectedId) {
+        detailItems = emptyList()
+        detailError = ""
+        val id = selectedId ?: return@LaunchedEffect
+        runCatching { repo.getItemsByTransaction(id) }
+            .onSuccess { detailItems = it }
+            .onFailure { e -> detailError = "Gagal memuat item transaksi: ${e.message ?: "kesalahan tak dikenal"}" }
     }
 
     val startOfToday = remember {
@@ -156,7 +171,7 @@ fun TransactionsScreen(navController: NavHostController) {
         matchDate && matchMethod && matchStatus && matchCashier && matchSearch
     }
     val selectedTx = transactions.firstOrNull { it.id == selectedId }
-    val selectedItems = itemsByTx[selectedTx?.id ?: -1].orEmpty()
+    val selectedItems = detailItems
 
     fun reprint(tx: Transaction) {
         navController.currentBackStackEntry?.savedStateHandle?.set("print_tx_id", tx.id)
@@ -391,17 +406,26 @@ fun TransactionsScreen(navController: NavHostController) {
                             )
                         }
                     } else {
-                        TransactionDetail(
-                            tx = selectedTx,
-                            items = selectedItems,
-                            isOwner = isOwner,
-                            actionError = actionError,
-                            isCancelling = isCancelling,
-                            onPrint = { reprint(selectedTx) },
-                            onShare = { shareReceipt(selectedTx, selectedItems) },
-                            onCancel = { cancelReason = ""; actionError = ""; showCancelDialog = true },
-                            modifier = Modifier.weight(1f)
-                        )
+                        Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                            if (detailError.isNotBlank()) {
+                                Text(
+                                    detailError,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                                Spacer(Modifier.height(6.dp))
+                            }
+                            TransactionDetail(
+                                tx = selectedTx,
+                                items = selectedItems,
+                                isOwner = isOwner,
+                                actionError = actionError,
+                                isCancelling = isCancelling,
+                                onPrint = { reprint(selectedTx) },
+                                onShare = { shareReceipt(selectedTx, selectedItems) },
+                                onCancel = { cancelReason = ""; actionError = ""; showCancelDialog = true }
+                            )
+                        }
                     }
                 }
             }
@@ -416,10 +440,18 @@ fun TransactionsScreen(navController: NavHostController) {
                 }
                 if (selectedTx != null && !showCancelDialog) {
                     AlertDialog(
-                        onDismissRequest = { selectedId = null },
+                        onDismissRequest = { selectedId = null; detailError = "" },
                         title = { Text("Detail Transaksi") },
                         text = {
-                            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                                if (detailError.isNotBlank()) {
+                                    Text(
+                                        detailError,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                }
                                 TransactionDetail(
                                     tx = selectedTx,
                                     items = selectedItems,
@@ -433,7 +465,7 @@ fun TransactionsScreen(navController: NavHostController) {
                             }
                         },
                         confirmButton = {
-                            TextButton(onClick = { selectedId = null }) { Text("Tutup") }
+                            TextButton(onClick = { selectedId = null; detailError = "" }) { Text("Tutup") }
                         }
                     )
                 }
@@ -565,12 +597,11 @@ private fun TransactionDetail(
     isCancelling: Boolean,
     onPrint: () -> Unit,
     onShare: () -> Unit,
-    onCancel: () -> Unit,
-    modifier: Modifier = Modifier
+    onCancel: () -> Unit
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(4.dp)
-    ) {
+    // Tidak menambahkan verticalScroll di sini: pemanggil yang mengatur area scroll.
+    // Nested verticalScroll di dalam AlertDialog memicu crash pada beberapa perangkat.
+    Column(modifier = Modifier.fillMaxWidth().padding(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 tx.transactionNo,
