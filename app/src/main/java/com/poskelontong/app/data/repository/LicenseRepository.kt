@@ -75,27 +75,96 @@ class LicenseRepository(private val context: Context) {
         }
     }
 
-    // Coba gratis 7 hari (hanya 1x per device)
+    // Coba gratis 7 hari (1x per device, source of truth di server/Cloudflare).
     suspend fun startTrial(deviceId: String): LicenseResult {
         return withContext(dispatcher) {
             val existing = dao.get()
+
+            // Jika sudah ada lisensi aktif & belum expired, jangan klaim ulang.
             if (existing != null && existing.isActive) {
-                LicenseResult.Error("Device ini sudah terdaftar.")
-            } else {
-                val expiredAt = System.currentTimeMillis() + (7L * 24 * 60 * 60 * 1000)
+                val notExpired = existing.expiredAt == null || System.currentTimeMillis() <= existing.expiredAt
+                if (notExpired) {
+                    return@withContext LicenseResult.Error("Device ini sudah terdaftar.")
+                }
+                return@withContext LicenseResult.Error(
+                    if (existing.type == "TRIAL") "Trial device ini sudah pernah digunakan dan sudah kadaluarsa."
+                    else "Lisensi device ini sudah kadaluarsa."
+                )
+            }
+
+            if (!isNetworkAvailable()) {
+                return@withContext LicenseResult.Error("Tidak ada internet. Klaim trial awal memerlukan koneksi.")
+            }
+
+            try {
+                val remote = claimTrialRemote(deviceId)
+                if (!remote.ok || remote.activatedAt == null || remote.expiredAt == null) {
+                    return@withContext LicenseResult.Error(remote.error ?: "Gagal klaim trial.")
+                }
+
                 val license = License(
                     id = 1,
                     licenseCode = "TRIAL-$deviceId",
-                    type = "TRIAL",
+                    type = remote.type?.ifBlank { "TRIAL" } ?: "TRIAL",
                     deviceId = deviceId,
-                    activatedAt = System.currentTimeMillis(),
-                    expiredAt = expiredAt,
+                    activatedAt = remote.activatedAt,
+                    expiredAt = remote.expiredAt,
                     isActive = true
                 )
                 dao.insert(license)
-                LicenseResult.Success(license)
+
+                val now = System.currentTimeMillis()
+                if (remote.expiredAt < now) {
+                    LicenseResult.Error("Trial device ini sudah pernah digunakan dan sudah kadaluarsa.")
+                } else {
+                    LicenseResult.Success(license)
+                }
+            } catch (e: Exception) {
+                LicenseResult.Error("Gagal klaim trial: ${e.message}")
             }
         }
+    }
+
+    private data class TrialClaimResponse(
+        val ok: Boolean,
+        val type: String?,
+        val activatedAt: Long?,
+        val expiredAt: Long?,
+        val error: String?
+    )
+
+    private fun claimTrialRemote(deviceId: String): TrialClaimResponse {
+        val url = URL(com.poskelontong.app.BuildConfig.TRIAL_API_URL)
+        val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 10000
+            readTimeout = 10000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "application/json")
+        }
+
+        val payload = org.json.JSONObject()
+            .put("deviceId", deviceId)
+            .put("appId", context.packageName)
+            .toString()
+
+        conn.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(payload) }
+
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val body = stream?.bufferedReader()?.readText().orEmpty()
+        conn.disconnect()
+
+        val json = runCatching { org.json.JSONObject(body.ifBlank { "{}" }) }
+            .getOrElse { org.json.JSONObject() }
+        return TrialClaimResponse(
+            ok = json.optBoolean("ok", false),
+            type = json.optString("type", "TRIAL"),
+            activatedAt = json.optLong("activatedAt", 0L).takeIf { it > 0 },
+            expiredAt = json.optLong("expiredAt", 0L).takeIf { it > 0 },
+            error = json.optString("error", "").takeIf { it.isNotBlank() }
+        )
     }
 
     private suspend fun isNetworkAvailable(): Boolean {

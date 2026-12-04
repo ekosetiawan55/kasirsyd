@@ -12,5 +12,8 @@ captures/
 *.zip
 *.db
 
+# Dokumen plan lokal (jangan dipush)
+trial-cloudflare-plan.md
+
 .DS_Store
 **/.DS_Store

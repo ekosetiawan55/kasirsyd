@@ -21,6 +21,8 @@ android {
         // BuildConfig untuk konfigurasi lisensi dan admin WhatsApp.
         // Mode testing internal: nilai ikut di-commit di repo.
         buildConfigField("String", "LICENSE_URL", "\"https://raw.githubusercontent.com/Syuhadak27/kasir/master/licenses.json\"")
+        // Endpoint klaim trial (Cloudflare Worker + D1). Ganti dengan URL worker Anda.
+        buildConfigField("String", "TRIAL_API_URL", "\"https://pos-trial-api.<your-subdomain>.workers.dev/trial/claim\"")
         buildConfigField("String", "ADMIN_WA", "\"6285933678605\"")
         buildConfigField("String", "UPDATE_API", "\"https://api.github.com/repos/Syuhadak27/kasir/releases/latest\"")
 

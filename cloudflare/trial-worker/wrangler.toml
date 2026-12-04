@@ -1,0 +1,8 @@
+name = "pos-trial-api"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pos-trial-db"
+database_id = "<D1_DATABASE_ID>"

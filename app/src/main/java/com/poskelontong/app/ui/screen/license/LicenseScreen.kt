@@ -132,7 +132,7 @@ fun LicenseScreen(
                             navController.navigate(NavRoute.setup) { popUpTo(NavRoute.splash) { inclusive = true } }
                         }
                         is LicenseResult.Error -> { message = result.message; messageType = "error" }
-                        is LicenseResult.NoInternet -> { message = "Tidak ada internet."; messageType = "error" }
+                        is LicenseResult.NoInternet -> { message = "Tidak ada internet. Klaim trial awal memerlukan koneksi."; messageType = "error" }
                     }
                 }
             },
