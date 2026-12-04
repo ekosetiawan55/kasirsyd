@@ -12,13 +12,11 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        // Varian dev: applicationId dibedakan agar APK dev bisa terpasang
-        // berdampingan dengan versi produksi yang sudah ada di perangkat.
-        applicationId = "com.poskelontong.app.dev"
+        applicationId = "com.poskelontong.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 21
-        versionName = "1.3.5"
+        versionCode = 22
+        versionName = "1.3.6"
 
         // BuildConfig untuk konfigurasi lisensi dan admin WhatsApp.
         // Mode testing internal: nilai ikut di-commit di repo.
