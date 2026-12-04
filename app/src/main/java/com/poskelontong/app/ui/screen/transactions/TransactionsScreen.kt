@@ -2,6 +2,7 @@ package com.poskelontong.app.ui.screen.transactions
 
 import android.content.Intent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -221,6 +222,104 @@ fun TransactionsScreen(navController: NavHostController) {
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
+        if (adaptive.isCompactHeight) {
+            // Landscape: tinggi layar sempit. Semua filter digabung dalam satu
+            // baris yang bisa digeser agar daftar tidak tertutup header.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                IconButton(onClick = { navController.popBackStack() }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
+                }
+                Text("Riwayat", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "${filtered.size}/${transactions.size}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                ExpandableSearchField(
+                    query = search,
+                    onQueryChange = { search = it },
+                    placeholder = "Cari transaksi...",
+                    modifier = Modifier.width(190.dp)
+                )
+                listOf(
+                    "today" to "Hari Ini",
+                    "7" to "7 Hari",
+                    "30" to "30 Hari",
+                    "all" to "Semua",
+                    "custom" to "Kustom"
+                ).forEach { (code, label) ->
+                    FilterChip(
+                        selected = datePreset == code,
+                        onClick = { datePreset = code },
+                        label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                    )
+                }
+                if (datePreset == "custom") {
+                    OutlinedTextField(
+                        value = customStart,
+                        onValueChange = { customStart = formatDateDigits(it) },
+                        placeholder = { Text("Mulai") },
+                        singleLine = true,
+                        keyboardOptions = NumericKeyboard,
+                        modifier = Modifier.width(130.dp)
+                    )
+                    OutlinedTextField(
+                        value = customEnd,
+                        onValueChange = { customEnd = formatDateDigits(it) },
+                        placeholder = { Text("Sampai") },
+                        singleLine = true,
+                        keyboardOptions = NumericKeyboard,
+                        modifier = Modifier.width(130.dp)
+                    )
+                }
+                paymentFilterOptions.forEach { (code, label) ->
+                    FilterChip(
+                        selected = methodFilter == code,
+                        onClick = { methodFilter = code },
+                        label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                    )
+                }
+                listOf("active" to "Aktif", "cancelled" to "Batal", "all" to "Semua").forEach { (code, label) ->
+                    FilterChip(
+                        selected = statusFilter == code,
+                        onClick = { statusFilter = code },
+                        label = { Text(label, style = MaterialTheme.typography.labelSmall) }
+                    )
+                }
+                if (isOwner && cashiers.isNotEmpty()) {
+                    FilterChip(
+                        selected = cashierFilter == "ALL",
+                        onClick = { cashierFilter = "ALL" },
+                        label = { Text("Semua Kasir", style = MaterialTheme.typography.labelSmall) }
+                    )
+                    cashiers.forEach { name ->
+                        FilterChip(
+                            selected = cashierFilter == name,
+                            onClick = { cashierFilter = name },
+                            label = { Text(name, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+                if (actionMessage.isNotBlank()) {
+                    Text(
+                        actionMessage,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 220.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+        } else {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -364,7 +463,7 @@ fun TransactionsScreen(navController: NavHostController) {
             )
             Spacer(Modifier.height(4.dp))
         }
-
+        }
         when {
             loadError.isNotBlank() -> Box(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
                 Text(loadError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
